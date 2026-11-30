@@ -71,6 +71,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** 刷新序号：取消旧任务时旧任务的收尾不得清掉新任务的刷新标记 */
     private var refreshSeq = 0
 
+    // 走势状态需在 init 之前初始化：init 会立即按换算页币种对拉取一次走势
+    private val _trend = MutableStateFlow(TrendState())
+    val trend: StateFlow<TrendState> = _trend.asStateFlow()
+
+    private var trendJob: Job? = null
+
+    /** 与实时汇率同理：新查询取代旧查询，序号防止旧任务的收尾覆盖新状态 */
+    private var trendSeq = 0
+
     init {
         refresh(force = false)
         syncTrendWithConverter()
@@ -133,14 +142,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ---------------- 汇率走势（嵌入换算页） ----------------
-
-    private val _trend = MutableStateFlow(TrendState())
-    val trend: StateFlow<TrendState> = _trend.asStateFlow()
-
-    private var trendJob: Job? = null
-
-    /** 与实时汇率同理：新查询取代旧查询，序号防止旧任务的收尾覆盖新状态 */
-    private var trendSeq = 0
 
     /** 换算页币种变化后，走势跟着换成同一币种对 */
     private fun syncTrendWithConverter() {
