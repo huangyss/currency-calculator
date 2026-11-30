@@ -1,0 +1,302 @@
+package com.exchangerate.calculator.ui
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.exchangerate.calculator.R
+import com.exchangerate.calculator.TrendState
+import com.exchangerate.calculator.data.Currency
+import com.exchangerate.calculator.data.RateSeries
+import com.exchangerate.calculator.data.TrendRange
+import com.exchangerate.calculator.ui.components.ChartAxisLabels
+import com.exchangerate.calculator.ui.components.RateChart
+import java.util.Locale
+
+/**
+ * 换算页底部的汇率走势卡：币种对跟随上方换算选择，只保留区间切换。
+ * 加载、错误、空数据都在卡片内部就地展示，不挤占换算结果。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TrendSection(
+    trend: TrendState,
+    base: Currency,
+    quote: Currency,
+    onRangeChange: (TrendRange) -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val series = trend.series
+    val sameCurrency = trend.base == trend.quote
+
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            // ---------- 标题与区间 ----------
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_trend),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.label_trend),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                    Text(
+                        text = "${base.code} → ${quote.code} · ${base.nameZh}兑${quote.nameZh}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (trend.stale) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.tertiaryContainer
+                    ) {
+                        Text(
+                            text = stringResource(R.string.msg_cached),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TrendRange.entries.forEach { range ->
+                    FilterChip(
+                        selected = trend.range == range,
+                        onClick = { onRangeChange(range) },
+                        label = { Text(stringResource(range.labelRes())) }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            Spacer(Modifier.height(12.dp))
+
+            // ---------- 图表 / 状态 ----------
+            when {
+                sameCurrency -> HintText(stringResource(R.string.msg_trend_same_currency))
+
+                trend.error != null -> TrendInlineError(
+                    message = trend.error,
+                    onRetry = onRetry
+                )
+
+                trend.loading && series == null -> TrendInlineLoading()
+
+                series == null || series.isEmpty -> HintText(stringResource(R.string.msg_trend_empty))
+
+                series.points.size < 2 -> HintText(stringResource(R.string.msg_trend_too_few))
+
+                else -> {
+                    Text(
+                        text = stringResource(R.string.msg_trading_days, series.points.size),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    RateChart(series = series, height = 176.dp)
+                    ChartAxisLabels(series = series)
+                    Spacer(Modifier.height(16.dp))
+                    TrendStats(series = series)
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.msg_trend_source),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun TrendRange.labelRes(): Int = when (this) {
+    TrendRange.MONTH -> R.string.range_month
+    TrendRange.QUARTER -> R.string.range_quarter
+    TrendRange.YEAR -> R.string.range_year
+    TrendRange.FIVE_YEARS -> R.string.range_5y
+}
+
+@Composable
+private fun TrendStats(series: RateSeries) {
+    val dark = isSystemInDarkTheme()
+    val upColor = if (dark) Color(0xFFEF9A9A) else Color(0xFFC62828)
+    val downColor = if (dark) Color(0xFFA5D6A7) else Color(0xFF2E7D32)
+    val ratio = series.changeRatio
+    val changeColor = when {
+        ratio == null -> MaterialTheme.colorScheme.onSurface
+        ratio > 0 -> upColor
+        ratio < 0 -> downColor
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val changeText = ratio?.let {
+        val percent = it * 100
+        val sign = if (percent > 0) "+" else ""
+        sign + String.format(Locale.US, "%.2f%%", percent)
+    } ?: "—"
+
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        StatItem(
+            label = stringResource(R.string.label_latest),
+            value = FormatUtils.formatRate(series.latest?.rate ?: Double.NaN),
+            caption = series.latest?.date?.toString(),
+            modifier = Modifier.weight(1f)
+        )
+        StatItem(
+            label = stringResource(R.string.label_change),
+            value = changeText,
+            caption = stringResource(R.string.label_change_caption),
+            valueColor = changeColor,
+            modifier = Modifier.weight(1f)
+        )
+    }
+
+    Spacer(Modifier.height(12.dp))
+
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        StatItem(
+            label = stringResource(R.string.label_high),
+            value = FormatUtils.formatRate(series.highest?.rate ?: Double.NaN),
+            caption = series.highest?.date?.toString(),
+            modifier = Modifier.weight(1f)
+        )
+        StatItem(
+            label = stringResource(R.string.label_low),
+            value = FormatUtils.formatRate(series.lowest?.rate ?: Double.NaN),
+            caption = series.lowest?.date?.toString(),
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun StatItem(
+    label: String,
+    value: String,
+    caption: String?,
+    modifier: Modifier = Modifier,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (caption != null) {
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrendInlineLoading() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 28.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(18.dp),
+            strokeWidth = 2.dp
+        )
+        Spacer(Modifier.size(10.dp))
+        Text(
+            text = stringResource(R.string.msg_loading_history),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun TrendInlineError(message: String, onRetry: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.msg_trend_error),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.error
+        )
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        TextButton(
+            onClick = onRetry,
+            modifier = Modifier.padding(top = 4.dp)
+        ) {
+            Text(stringResource(R.string.action_retry))
+        }
+    }
+}
+
+@Composable
+private fun HintText(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 28.dp)
+    )
+}

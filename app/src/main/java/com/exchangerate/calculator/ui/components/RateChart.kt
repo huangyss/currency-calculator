@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.exchangerate.calculator.data.RateSeries
 import com.exchangerate.calculator.ui.FormatUtils
@@ -30,7 +31,8 @@ import com.exchangerate.calculator.ui.FormatUtils
 @Composable
 fun RateChart(
     series: RateSeries,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    height: Dp = 196.dp
 ) {
     val lineColor = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.outlineVariant
@@ -43,7 +45,7 @@ fun RateChart(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(196.dp)
+            .height(height)
     ) {
         val points = series.points
         if (points.size < 2) return@Canvas

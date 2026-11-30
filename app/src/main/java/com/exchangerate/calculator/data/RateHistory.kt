@@ -4,15 +4,23 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
-/** 走势区间：以「含今天在内的回溯天数」表示，对应 7 天 / 30 天 / 90 天 / 1 年 */
-enum class TrendRange(val days: Int) {
-    WEEK(7),
-    MONTH(30),
-    QUARTER(90),
-    YEAR(365);
+/** 走势区间：30 天 / 90 天 / 1 年 / 5 年 */
+enum class TrendRange {
+    MONTH,
+    QUARTER,
+    YEAR,
+    FIVE_YEARS;
 
-    /** 区间起始日（含端点）：7 天即今天往前推 6 天 */
-    fun startFrom(end: LocalDate): LocalDate = end.minusDays((days - 1).toLong())
+    /**
+     * 区间起始日（含端点）：30 天即今天往前推 29 天；
+     * 年区间按日历回退，闰年不会少算一天。
+     */
+    fun startFrom(end: LocalDate): LocalDate = when (this) {
+        MONTH -> end.minusDays(29)
+        QUARTER -> end.minusDays(89)
+        YEAR -> end.minusYears(1).plusDays(1)
+        FIVE_YEARS -> end.minusYears(5).plusDays(1)
+    }
 }
 
 /** 单个交易日的数据点 */

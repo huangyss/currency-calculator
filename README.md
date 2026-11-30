@@ -24,7 +24,7 @@
 
 ## 下载安装
 
-在 [Releases 页面](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新 APK（当前 v1.3.0），手机上打开即可安装，要求 **Android 9 及以上**。
+在 [Releases 页面](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新 APK（当前 v1.3.1），手机上打开即可安装，要求 **Android 9 及以上**。
 
 > 安装包使用 Android 调试签名，仅供体验；正式分发请自行配置签名后构建。
 
@@ -35,7 +35,7 @@
 | 汇率换算 | 30 种常用货币，数据来自欧洲央行（ECB）每日参考汇率，经 Frankfurter 开放 API 获取，免密钥 |
 | 一键互换 | 点击中间 ⇅ 互换源币种与目标币种 |
 | 汇率一览 | 以任意币种为基准查看全部汇率，点选即设为换算目标 |
-| 汇率走势 | 7 天 / 30 天 / 90 天 / 1 年区间折线图，含最新价、区间涨跌与极值统计 |
+| 汇率走势 | 换算结果下方的折线图，币种对跟随换算选择，30 天 / 90 天 / 1 年 / 5 年四档区间，含最新价、区间涨跌与极值统计 |
 | 快捷金额 | 100 / 500 / 1000 / 5000 一键填入 |
 | 离线可用 | 缓存汇率，断网时回退最近一次数据并明确标注「离线缓存」 |
 | 刷新不闪屏 | 已有数据时后台刷新，顶部显示进度，不清空当前内容 |
@@ -50,7 +50,7 @@
 |----------|----------|------|
 | < 600dp | 手机竖屏 | 顶部 Tab + 单栏 |
 | 600–840dp | 手机横屏、平板竖屏 | 侧边 NavigationRail + 单栏，内容居中限宽 640dp |
-| ≥ 840dp | 平板横屏、折叠屏展开 | 双栏并排：左「换算」，右栏在「汇率表 / 走势」间切换，各自独立滚动 |
+| ≥ 840dp | 平板横屏、折叠屏展开 | 双栏并排：左「换算 + 走势」，右「汇率表」，各自独立滚动 |
 
 这也满足 Android 17（targetSdk 37）对大屏设备的要求——不再锁定屏幕方向与尺寸。
 
@@ -83,13 +83,13 @@ app/src/main/java/com/exchangerate/calculator/
     ├── components/CurrencyDropdown.kt
     ├── components/RateChart.kt  # 折线图（Canvas 绘制，纵轴自适应）
     ├── WindowWidthClass.kt      # 窗口宽度分级（compact / medium / expanded）
-    ├── ConverterScreen.kt       # 换算页
+    ├── ConverterScreen.kt       # 换算页（结果 + 内嵌走势卡）
     ├── RatesTableScreen.kt      # 汇率表页
-    ├── TrendScreen.kt           # 走势页（区间切换 + 统计）
+    ├── TrendSection.kt          # 走势卡：区间切换、折线图与统计（嵌入换算页）
     ├── AmountInput.kt           # 金额输入过滤（纯函数，可单测）
     └── FormatUtils.kt           # 数字格式化
 
-app/src/test/java/...            # 单元测试（6 个测试类，46 个用例）
+app/src/test/java/...            # 单元测试（6 个测试类，48 个用例）
 ```
 
 ## 构建
@@ -112,7 +112,7 @@ app/src/test/java/...            # 单元测试（6 个测试类，46 个用例�
 
 缓存新旧不用固定 TTL 判定，而是比照 **ECB 的实际发布时刻**（工作日 16:00 CET/CEST，周末回退到最近一个工作日）：只要数据已覆盖最近一次发布，就视为最新。仓库会返回数据来源（`NETWORK` / `CACHE` / `FALLBACK`），界面据此标注「离线缓存」，不自行猜测。
 
-走势数据同样按「币种对 + 区间」缓存，沿用同一套新鲜度判定，断网时可回看上次结果。
+走势数据同样按「币种对 + 区间」缓存，沿用同一套新鲜度判定，断网时可回看上次结果；5 年区间约 1300 个交易日，缓存只保留最近 8 组「币种对 + 区间」。
 
 本应用仅供学习与日常换算参考，不构成任何交易依据。
 
@@ -123,7 +123,7 @@ app/src/test/java/...            # 单元测试（6 个测试类，46 个用例�
 # 报告：app/build/reports/tests/testDebugUnitTest/index.html
 ```
 
-全部为纯 JVM 测试，不依赖设备或模拟器（6 个测试类、46 个用例）：
+全部为纯 JVM 测试，不依赖设备或模拟器（6 个测试类、48 个用例）：
 
 | 测试类 | 覆盖点 |
 |--------|--------|
@@ -132,7 +132,7 @@ app/src/test/java/...            # 单元测试（6 个测试类，46 个用例�
 | `RatesApiParseTest` | 正常响应、缺省 `base`、缺 `rates`、非法 JSON |
 | `FormatUtilsTest` | 千分位、零小数币种（JPY / KRW）、非有限值降级为「—」 |
 | `AmountInputTest` | 字符过滤、仅保留一个小数点、前导零规范化、长度上限 |
-| `RateHistoryTest` | 序列解析与排序、缺币种与非法日期跳过、极值并列取舍、变动率边界、区间起始日 |
+| `RateHistoryTest` | 序列解析与排序、缺币种与非法日期跳过、极值并列取舍、变动率边界、30 天 / 1 年 / 5 年区间起始日（含闰年） |
 
 `main` 分支的每次推送与 PR 都会触发 [GitHub Actions](.github/workflows/android.yml)：安装 Android 37.2 SDK → 跑单元测试 → 构建 APK → 上传产物。测试不通过则构建失败。
 

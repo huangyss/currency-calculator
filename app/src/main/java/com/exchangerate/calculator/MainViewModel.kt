@@ -37,7 +37,7 @@ data class ConverterState(
     val toCode: String = "CNY"
 )
 
-/** 走势页状态：币种、区间与已加载的序列 */
+/** 走势区状态：币种对跟随换算页，这里只保存区间与已加载的序列 */
 data class TrendState(
     val base: String = "USD",
     val quote: String = "CNY",
@@ -73,6 +73,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         refresh(force = false)
+        syncTrendWithConverter()
     }
 
     fun refresh(force: Boolean = true) {
@@ -80,6 +81,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshJob?.cancel()
         val seq = ++refreshSeq
         _isRefreshing.value = true
+
+        // 用户手动刷新时走势一并更新；首次加载由 syncTrendWithConverter 负责，避免重复请求
+        if (force && _trend.value.series != null) {
+            reloadTrend()
+        }
 
         refreshJob = viewModelScope.launch {
             // 已有数据时保留旧数据直到新数据到达（避免闪屏），否则先显示加载态
@@ -110,16 +116,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun onFromChange(code: String) = _converter.update { it.copy(fromCode = code) }
-
-    fun onToChange(code: String) = _converter.update { it.copy(toCode = code) }
-
-    /** 互换源币种与目标币种 */
-    fun swap() = _converter.update {
-        it.copy(fromCode = it.toCode, toCode = it.fromCode)
+    fun onFromChange(code: String) {
+        _converter.update { it.copy(fromCode = code) }
+        syncTrendWithConverter()
     }
 
-    // ---------------- 走势页 ----------------
+    fun onToChange(code: String) {
+        _converter.update { it.copy(toCode = code) }
+        syncTrendWithConverter()
+    }
+
+    /** 互换源币种与目标币种，走势随之切换 */
+    fun swap() {
+        _converter.update { it.copy(fromCode = it.toCode, toCode = it.fromCode) }
+        syncTrendWithConverter()
+    }
+
+    // ---------------- 汇率走势（嵌入换算页） ----------------
 
     private val _trend = MutableStateFlow(TrendState())
     val trend: StateFlow<TrendState> = _trend.asStateFlow()
@@ -129,70 +142,67 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** 与实时汇率同理：新查询取代旧查询，序号防止旧任务的收尾覆盖新状态 */
     private var trendSeq = 0
 
-    /** 首次进入走势页时用换算页的币种对初始化，仅生效一次 */
-    private var trendInitialized = false
-
-    /**
-     * 走势页首次显示时调用：先用换算页当前的币种对初始化（更符合预期），
-     * 之后用户在走势页单独切换币种与区间不再受换算页影响。
-     */
-    fun ensureTrendLoaded(base: String, quote: String) {
-        if (!trendInitialized) {
-            trendInitialized = true
-            if (base != quote && (base != _trend.value.base || quote != _trend.value.quote)) {
-                _trend.update { it.copy(base = base, quote = quote, series = null) }
-            }
-        }
+    /** 换算页币种变化后，走势跟着换成同一币种对 */
+    private fun syncTrendWithConverter() {
+        val converter = _converter.value
         val state = _trend.value
-        if (state.series == null && !state.loading && state.error == null) {
-            loadTrend(force = false)
-        }
-    }
 
-    // 与另一侧选中同一币种时直接互换，避免"同币种对同币种"的空走势
-    fun onTrendBaseChange(code: String) {
-        val state = _trend.value
-        if (code == state.base) return
-        _trend.update {
-            if (code == it.quote) it.copy(base = code, quote = it.base, series = null)
-            else it.copy(base = code, series = null)
+        // 同一币种没有汇率走势，直接清空并给出提示
+        if (converter.fromCode == converter.toCode) {
+            trendJob?.cancel()
+            trendSeq++
+            _trend.value = state.copy(
+                base = converter.fromCode,
+                quote = converter.toCode,
+                loading = false,
+                series = null,
+                stale = false,
+                error = null
+            )
+            return
         }
-        loadTrend(force = false)
-    }
 
-    fun onTrendQuoteChange(code: String) {
-        val state = _trend.value
-        if (code == state.quote) return
-        _trend.update {
-            if (code == it.base) it.copy(quote = code, base = it.quote, series = null)
-            else it.copy(quote = code, series = null)
+        if (state.base == converter.fromCode &&
+            state.quote == converter.toCode &&
+            (state.series != null || state.loading)
+        ) {
+            return
         }
-        loadTrend(force = false)
+        loadTrend(converter.fromCode, converter.toCode, force = false)
     }
 
     fun onTrendRangeChange(range: TrendRange) {
         if (range == _trend.value.range) return
-        _trend.update { it.copy(range = range, series = null) }
-        loadTrend(force = false)
+        _trend.update { it.copy(range = range) }
+        val converter = _converter.value
+        if (converter.fromCode == converter.toCode) return
+        loadTrend(converter.fromCode, converter.toCode, force = false)
     }
 
-    /** 互换走势页的基准与目标币种 */
-    fun swapTrend() {
-        _trend.update { it.copy(base = it.quote, quote = it.base, series = null) }
-        loadTrend(force = false)
+    fun reloadTrend() {
+        val converter = _converter.value
+        if (converter.fromCode == converter.toCode) return
+        loadTrend(converter.fromCode, converter.toCode, force = true)
     }
 
-    fun reloadTrend() = loadTrend(force = true)
-
-    private fun loadTrend(force: Boolean) {
+    private fun loadTrend(base: String, quote: String, force: Boolean) {
         trendJob?.cancel()
         val seq = ++trendSeq
-        val state = _trend.value
-        _trend.update { it.copy(loading = true, error = null) }
+        val range = _trend.value.range
+        _trend.update {
+            it.copy(
+                base = base,
+                quote = quote,
+                loading = true,
+                series = null,
+                stale = false,
+                error = null
+            )
+        }
 
         trendJob = viewModelScope.launch {
             try {
-                val result = historyRepository.getSeries(state.base, state.quote, state.range, force)
+                val result = historyRepository.getSeries(base, quote, range, force)
                 if (seq == trendSeq) {
                     _trend.update {
                         it.copy(

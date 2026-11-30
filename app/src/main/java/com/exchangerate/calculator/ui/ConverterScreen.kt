@@ -43,23 +43,28 @@ import androidx.compose.ui.unit.sp
 import com.exchangerate.calculator.ConverterState
 import com.exchangerate.calculator.R
 import com.exchangerate.calculator.RatesUiState
+import com.exchangerate.calculator.TrendState
 import com.exchangerate.calculator.data.Currency
 import com.exchangerate.calculator.data.CurrencyCatalog
+import com.exchangerate.calculator.data.TrendRange
 import com.exchangerate.calculator.ui.components.CurrencyDropdown
 
 /**
- * 换算页：金额输入 + 币种选择 + 互换 + 结果展示
+ * 换算页：金额输入 + 币种选择 + 互换 + 结果展示，底部附带同币种对的汇率走势
  * @param modifier 外层容器修饰符（平板双栏/单栏限宽等场景由调用方控制尺寸）
  */
 @Composable
 fun ConverterScreen(
     converter: ConverterState,
     ratesState: RatesUiState,
+    trend: TrendState,
     onAmountChange: (String) -> Unit,
     onFromChange: (String) -> Unit,
     onToChange: (String) -> Unit,
     onSwap: () -> Unit,
     onRetry: () -> Unit,
+    onTrendRangeChange: (TrendRange) -> Unit,
+    onRetryTrend: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val fromCurrency = CurrencyCatalog.find(converter.fromCode)
@@ -165,6 +170,15 @@ fun ConverterScreen(
                 ratesState = ratesState
             )
         }
+
+        // ---------- 汇率走势 ----------
+        TrendSection(
+            trend = trend,
+            base = fromCurrency,
+            quote = toCurrency,
+            onRangeChange = onTrendRangeChange,
+            onRetry = onRetryTrend
+        )
     }
 }
 

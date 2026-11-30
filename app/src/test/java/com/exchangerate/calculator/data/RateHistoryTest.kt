@@ -182,14 +182,27 @@ class RateHistoryTest {
     // ---------- 区间 ----------
 
     @Test
-    fun `七天区间含今天共七天`() {
+    fun `三十天区间含今天共三十天`() {
         val end = LocalDate.parse("2026-11-30")
-        assertEquals(LocalDate.parse("2026-11-24"), TrendRange.WEEK.startFrom(end))
+        assertEquals(LocalDate.parse("2026-11-01"), TrendRange.MONTH.startFrom(end))
     }
 
     @Test
     fun `一年区间回退三百六十四天`() {
         val end = LocalDate.parse("2026-11-30")
         assertEquals(LocalDate.parse("2025-12-01"), TrendRange.YEAR.startFrom(end))
+    }
+
+    @Test
+    fun `五年区间按日历回退`() {
+        val end = LocalDate.parse("2026-11-30")
+        assertEquals(LocalDate.parse("2021-12-01"), TrendRange.FIVE_YEARS.startFrom(end))
+    }
+
+    @Test
+    fun `五年区间跨闰年也不偏移`() {
+        // 2024-02-29 为闰日，按日历回退应落在 2019-03-01
+        val end = LocalDate.parse("2024-02-29")
+        assertEquals(LocalDate.parse("2019-03-01"), TrendRange.FIVE_YEARS.startFrom(end))
     }
 }
