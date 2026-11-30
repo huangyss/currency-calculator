@@ -136,6 +136,12 @@ app/src/test/java/...            # 单元测试（6 个测试类，48 个用例�
 
 `main` 分支的每次推送与 PR 都会触发 [GitHub Actions](.github/workflows/android.yml)：安装 Android 37.2 SDK → 跑单元测试 → 构建 APK → 上传产物。测试不通过则构建失败。
 
+## 开发方式
+
+本项目的代码、测试与文档**主要由 AI 编程助手完成**，作者负责需求定义、方案取舍、代码审查与版本发布。功能是否符合预期、是否值得合并，由作者判断并承担最终责任。
+
+为保证结果可验证，所有提交在合并前都会运行单元测试与 Android Lint；CI 记录、提交历史与每个版本的 [CHANGELOG](CHANGELOG.md) 均公开可查。发现质量问题欢迎直接提 Issue，由作者确认并修复。
+
 ## 参与贡献
 
 欢迎在 [Issues](https://github.com/huangyss/currency-calculator/issues) 反馈问题或建议。
