@@ -7,6 +7,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.IOException
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
 /**
@@ -40,23 +41,42 @@ class RatesApi {
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    private val endpoints = listOf(
-        "https://api.frankfurter.dev/v1/latest?base=USD",
-        "https://api.frankfurter.app/latest?base=USD"
+    private val hosts = listOf(
+        "https://api.frankfurter.dev",
+        "https://api.frankfurter.app"
     )
 
-    suspend fun fetchUsdRates(): RateSnapshot = withContext(Dispatchers.IO) {
+    suspend fun fetchUsdRates(): RateSnapshot = request("/v1/latest?base=USD") { body ->
+        parse(body)
+    }
+
+    /**
+     * 拉取区间走势（欧洲央行只发布工作日数据，区间内的周末与节假日不会返回）
+     * @param start 起始日（含）
+     * @param end 结束日（含）
+     */
+    suspend fun fetchTimeSeries(
+        base: String,
+        quote: String,
+        start: LocalDate,
+        end: LocalDate
+    ): RateSeries = request("/v1/$start..$end?base=$base&symbols=$quote") { body ->
+        RateSeriesParser.parse(body, quote)
+    }
+
+    /** 依次尝试两个域名，取消异常照常透传 */
+    private suspend fun <T> request(path: String, parseBody: (String) -> T): T = withContext(Dispatchers.IO) {
         var lastError: Exception? = null
-        for (url in endpoints) {
+        for (host in hosts) {
             try {
                 val request = Request.Builder()
-                    .url(url)
+                    .url(host + path)
                     .header("Accept", "application/json")
                     .build()
                 client.newCall(request).execute().use { resp ->
                     if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
                     val body = resp.body?.string() ?: throw IOException("服务器返回空响应")
-                    return@withContext parse(body)
+                    return@withContext parseBody(body)
                 }
             } catch (e: CancellationException) {
                 // 协程取消不应被当成"换个端点再试一次"的理由

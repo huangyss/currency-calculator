@@ -26,4 +26,20 @@ object FormatUtils {
 
     /** 输入串转金额，非法输入按 0 处理 */
     fun parseAmount(input: String): Double = input.toDoubleOrNull() ?: 0.0
+
+    /**
+     * 折线图纵轴刻度：按数值跨度选择小数位，跨度越大保留位数越少，
+     * 避免相邻刻度显示成同一个数字。
+     */
+    fun formatAxis(value: Double, span: Double): String {
+        if (!value.isFinite()) return "—"
+        val decimals = when {
+            span >= 100 -> 0
+            span >= 10 -> 1
+            span >= 1 -> 2
+            span >= 0.1 -> 3
+            else -> 4
+        }
+        return String.format(Locale.US, "%.${decimals}f", value)
+    }
 }

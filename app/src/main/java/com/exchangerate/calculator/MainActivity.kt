@@ -42,8 +42,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.exchangerate.calculator.data.CurrencyCatalog
 import com.exchangerate.calculator.ui.ConverterScreen
 import com.exchangerate.calculator.ui.RatesTableScreen
+import com.exchangerate.calculator.ui.TrendScreen
 import com.exchangerate.calculator.ui.WindowWidthClass
 import com.exchangerate.calculator.ui.currentWindowWidthClass
 import com.exchangerate.calculator.ui.theme.CurrencyCalcTheme
@@ -66,12 +68,21 @@ fun MainApp(viewModel: MainViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val converter by viewModel.converter.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val trend by viewModel.trend.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+
+    // 平板双栏时右侧在「汇率表 / 走势」之间切换，与左栏的换算固定并排
+    var rightTab by rememberSaveable { mutableIntStateOf(0) }
     val widthClass = currentWindowWidthClass()
 
     val refresh: () -> Unit = { viewModel.refresh(force = true) }
 
-    // 两个功能屏内容（各布局按需携带尺寸修饰符）
+    // 走势页的可选币种与实时汇率保持一致（只列出 ECB 支持且当前快照里有的币种）
+    val availableCurrencies = CurrencyCatalog.availableIn(
+        (uiState as? RatesUiState.Success)?.snapshot?.rates ?: emptyMap()
+    )
+
+    // 三个功能屏内容（各布局按需携带尺寸修饰符）
     val converterScreen: @Composable (Modifier) -> Unit = { m ->
         ConverterScreen(
             converter = converter,
@@ -94,6 +105,19 @@ fun MainApp(viewModel: MainViewModel = viewModel()) {
                 selectedTab = 0
             },
             onRetry = refresh,
+            modifier = m
+        )
+    }
+    val trendScreen: @Composable (Modifier) -> Unit = { m ->
+        TrendScreen(
+            trend = trend,
+            offers = availableCurrencies,
+            onBaseChange = viewModel::onTrendBaseChange,
+            onQuoteChange = viewModel::onTrendQuoteChange,
+            onRangeChange = viewModel::onTrendRangeChange,
+            onSwap = viewModel::swapTrend,
+            onRetry = viewModel::reloadTrend,
+            onEnsureLoaded = { viewModel.ensureTrendLoaded(converter.fromCode, converter.toCode) },
             modifier = m
         )
     }
@@ -132,22 +156,25 @@ fun MainApp(viewModel: MainViewModel = viewModel()) {
                     .padding(innerPadding)
             ) {
                 PrimaryTabRow(selectedTabIndex = selectedTab) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        text = { Text(stringResource(R.string.tab_convert)) }
+                    val labels = listOf(
+                        R.string.tab_convert,
+                        R.string.tab_rates,
+                        R.string.tab_trend
                     )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        text = { Text(stringResource(R.string.tab_rates)) }
-                    )
+                    labels.forEachIndexed { index, labelRes ->
+                        Tab(
+                            selected = selectedTab == index,
+                            onClick = { selectedTab = index },
+                            text = { Text(stringResource(labelRes)) }
+                        )
+                    }
                 }
                 HorizontalDivider(thickness = 0.5.dp)
 
                 when (selectedTab) {
                     0 -> converterScreen(Modifier.fillMaxSize())
                     1 -> ratesScreen(Modifier.fillMaxSize())
+                    else -> trendScreen(Modifier.fillMaxSize())
                 }
             }
 
@@ -180,6 +207,17 @@ fun MainApp(viewModel: MainViewModel = viewModel()) {
                         },
                         label = { Text(stringResource(R.string.tab_rates)) }
                     )
+                    NavigationRailItem(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_trend),
+                                contentDescription = null
+                            )
+                        },
+                        label = { Text(stringResource(R.string.tab_trend)) }
+                    )
                 }
                 VerticalDivider(thickness = 0.5.dp)
 
@@ -197,6 +235,7 @@ fun MainApp(viewModel: MainViewModel = viewModel()) {
                     when (selectedTab) {
                         0 -> converterScreen(contentModifier)
                         1 -> ratesScreen(contentModifier)
+                        else -> trendScreen(contentModifier)
                     }
                 }
             }
@@ -214,12 +253,30 @@ fun MainApp(viewModel: MainViewModel = viewModel()) {
                         .fillMaxHeight()
                 )
                 VerticalDivider(thickness = 1.dp)
-                // 右栏：汇率表（弹性宽度，独立滚动）
-                ratesScreen(
-                    Modifier
+                // 右栏：汇率表 / 走势 二选一（弹性宽度，独立滚动）
+                Column(
+                    modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                )
+                ) {
+                    PrimaryTabRow(selectedTabIndex = rightTab) {
+                        Tab(
+                            selected = rightTab == 0,
+                            onClick = { rightTab = 0 },
+                            text = { Text(stringResource(R.string.tab_rates)) }
+                        )
+                        Tab(
+                            selected = rightTab == 1,
+                            onClick = { rightTab = 1 },
+                            text = { Text(stringResource(R.string.tab_trend)) }
+                        )
+                    }
+                    HorizontalDivider(thickness = 0.5.dp)
+                    when (rightTab) {
+                        0 -> ratesScreen(Modifier.fillMaxSize())
+                        else -> trendScreen(Modifier.fillMaxSize())
+                    }
+                }
             }
         }
     }

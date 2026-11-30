@@ -387,6 +387,10 @@
   }
   .phone.tablet .phone-screen { height: 700px; border-radius: 22px; }
   .tablet .tab-row { display: none; }
+  /* 平板双栏：左栏固定换算，顶部只留「汇率表 / 走势」供右栏切换 */
+  .tablet .tab-row { display: flex; margin-left: 449px; }
+  .tablet .tab-row .tab[data-tab="convert"] { display: none; }
+  .tablet #view-trend { flex: 1 1 auto; }
   .tablet .content {
     display: flex; flex-direction: row; gap: 0;
     overflow: hidden; padding: 16px;
@@ -408,6 +412,38 @@
     .phone-screen { height: 720px; border-radius: 30px; }
     .result-num { font-size: 36px; }
     .currency-row { flex-wrap: wrap; }
+  }
+
+  /* ---------- 走势页 ---------- */
+  /* 左侧留出纵轴刻度宽度，曲线与刻度不重叠 */
+  .chart-wrap { position: relative; margin-top: 10px; padding-left: 44px; }
+  .trend-chart { display: block; width: 100%; height: 168px; }
+  .chart-ylabels { position: absolute; left: 0; top: 0; bottom: 0; width: 38px; pointer-events: none; }
+  .chart-ylabels span {
+    position: absolute; right: 0; transform: translateY(-50%);
+    font-size: 10px; color: var(--on-surface-variant); font-variant-numeric: tabular-nums;
+  }
+  .trend-axis {
+    display: flex; justify-content: space-between;
+    font-size: 10px; color: var(--on-surface-variant); margin-top: 6px;
+    padding-left: 44px;  /* 与图表绘图区左边界对齐 */
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 14px; }
+  .stat-label { font-size: 12px; color: var(--on-surface-variant); }
+  .stat-value { font-size: 20px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .stat-cap { font-size: 11px; color: var(--on-surface-variant); margin-top: 1px; }
+  .stat-value.up { color: #C62828; }
+  .stat-value.down { color: #2E7D32; }
+  [data-theme="dark"] .stat-value.up { color: #EF9A9A; }
+  [data-theme="dark"] .stat-value.down { color: #A5D6A7; }
+  .chip.selected {
+    background: var(--secondary-container); color: var(--on-secondary-container);
+    border-color: transparent;
+  }
+  .trend-empty {
+    padding: 28px 12px; text-align: center; font-size: 13px;
+    color: var(--on-surface-variant);
   }
 </style>
 </head>
@@ -444,6 +480,7 @@
       <div class="tab-row">
         <button class="tab active" data-tab="convert">换算</button>
         <button class="tab" data-tab="rates">汇率表</button>
+        <button class="tab" data-tab="trend">走势</button>
       </div>
 
       <div class="content">
@@ -523,6 +560,82 @@
             <div id="rateList"></div>
           </div>
         </section>
+
+        <!-- ========= 走势页 ========= -->
+        <section id="view-trend" hidden>
+          <div class="card">
+            <div class="currency-row" style="margin-top:0">
+              <div class="dropdown" id="ddTrendFrom">
+                <div class="dd-label">从</div>
+                <button class="dd-field" onclick="toggleDD('ddTrendFrom')">
+                  <span id="trendFromText">USD 美元</span>
+                  <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5H7z"/></svg>
+                </button>
+                <div class="dd-menu" id="trendFromMenu"></div>
+              </div>
+
+              <button class="swap-btn" id="trendSwapBtn" title="互换币种">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3L5 6.99h3V14h2V6.99h3L9 3z"/></svg>
+              </button>
+
+              <div class="dropdown" id="ddTrendTo">
+                <div class="dd-label">到</div>
+                <button class="dd-field" onclick="toggleDD('ddTrendTo')">
+                  <span id="trendToText">CNY 人民币</span>
+                  <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5H7z"/></svg>
+                </button>
+                <div class="dd-menu" id="trendToMenu"></div>
+              </div>
+            </div>
+
+            <div class="chip-row" id="rangeChips">
+              <button class="chip" data-range="7">7 天</button>
+              <button class="chip selected" data-range="30">30 天</button>
+              <button class="chip" data-range="90">90 天</button>
+              <button class="chip" data-range="365">1 年</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;align-items:flex-start;gap:10px">
+              <div style="flex:1;min-width:0">
+                <div style="font-size:17px;font-weight:700" id="trendTitle">USD → CNY</div>
+                <div class="helper" style="margin-top:2px" id="trendSub">美元兑人民币 · 22 个交易日</div>
+              </div>
+              <span class="badge cache" id="trendBadge" hidden>离线缓存</span>
+            </div>
+            <div class="chart-wrap">
+              <div id="trendChartWrap"></div>
+            </div>
+            <div class="trend-axis"><span id="trendStart"></span><span id="trendEnd"></span></div>
+          </div>
+
+          <div class="card">
+            <div class="stat-grid">
+              <div>
+                <div class="stat-label">最新</div>
+                <div class="stat-value" id="statLatest">—</div>
+                <div class="stat-cap" id="statLatestCap"></div>
+              </div>
+              <div>
+                <div class="stat-label">区间变动</div>
+                <div class="stat-value" id="statChange">—</div>
+                <div class="stat-cap">相对首个交易日</div>
+              </div>
+              <div>
+                <div class="stat-label">区间最高</div>
+                <div class="stat-value" id="statHigh">—</div>
+                <div class="stat-cap" id="statHighCap"></div>
+              </div>
+              <div>
+                <div class="stat-label">区间最低</div>
+                <div class="stat-value" id="statLow">—</div>
+                <div class="stat-cap" id="statLowCap"></div>
+              </div>
+            </div>
+            <div class="helper" style="margin-top:14px">数据来源：欧洲央行参考汇率 · 周末与节假日无报价</div>
+          </div>
+        </section>
       </div>
 
       <div class="toast" id="toast"></div>
@@ -541,6 +654,7 @@
       <li><b>汇率数据</b>：Frankfurter 开放 API（欧洲央行每个工作日约 16:00 CET 发布的参考汇率），免密钥；新旧两个域名属同一服务</li>
       <li><b>币种覆盖</b>：30 种常用货币，含中文名称与货币符号，自动过滤 API 不提供的币种</li>
       <li><b>离线能力</b>：汇率缓存到本地（SharedPreferences），以欧洲央行发布时刻判定新旧，断网时回退最近一次数据并标注「离线缓存」</li>
+      <li><b>汇率走势</b>：7 天 / 30 天 / 90 天 / 1 年四档区间，折线图 + 最新价、区间涨跌与极值统计；按「币种对 + 区间」缓存，断网可看上次结果（默认 USD→CNY 走内置快照，其余币种在线获取）</li>
       <li><b>交互细节</b>：一键互换 ⇅、快捷金额 chips、汇率表点选直达换算、下拉搜索式币种选择</li>
       <li><b>平板适配</b>：按窗口宽度三档自适应 —— compact 顶部 Tab 单栏 / medium 侧边导航栏 + 居中限宽 / expanded 平板横屏双栏（换算 + 汇率表并排，独立滚动）</li>
       <li><b>适配</b>：手机 / 平板 / 折叠屏 / 分屏，深浅色主题，Android 9 – 17（API 28–37），满足 Android 17 大屏强制自适应要求</li>
@@ -593,13 +707,22 @@ const CATALOG = [
   fractionDigits: ["JPY","KRW","HUF","IDR","ISK"].includes(code) ? 0 : 2
 }));
 
+/* 内置走势快照（USD→CNY，欧洲央行工作日数据），无网络时也能演示图表 */
+const TREND_SEED = "2025-12-01,7.0718|2025-12-02,7.071|2025-12-03,7.0638|2025-12-04,7.0717|2025-12-05,7.0702|2025-12-08,7.068|2025-12-09,7.0643|2025-12-10,7.0625|2025-12-11,7.0581|2025-12-12,7.0547|2025-12-15,7.0471|2025-12-16,7.0423|2025-12-17,7.0439|2025-12-18,7.0413|2025-12-19,7.0411|2025-12-22,7.037|2025-12-23,7.0281|2025-12-24,7.0144|2025-12-29,7.0065|2025-12-30,6.9929|2025-12-31,7.001|2026-01-02,6.9937|2026-01-05,6.9854|2026-01-06,6.9844|2026-01-07,6.9912|2026-01-08,6.9818|2026-01-09,6.9823|2026-01-12,6.9731|2026-01-13,6.9756|2026-01-14,6.9734|2026-01-15,6.9673|2026-01-16,6.9697|2026-01-19,6.9634|2026-01-20,6.9589|2026-01-21,6.9639|2026-01-22,6.9757|2026-01-23,6.9646|2026-01-26,6.9544|2026-01-27,6.9548|2026-01-28,6.9464|2026-01-29,6.9462|2026-01-30,6.9497|2026-02-02,6.9434|2026-02-03,6.9381|2026-02-04,6.9417|2026-02-05,6.9392|2026-02-06,6.939|2026-02-09,6.9225|2026-02-10,6.9148|2026-02-11,6.9113|2026-02-12,6.9011|2026-02-13,6.9086|2026-02-16,6.9086|2026-02-17,6.9087|2026-02-18,6.9087|2026-02-19,6.9086|2026-02-20,6.9086|2026-02-23,6.9087|2026-02-24,6.8817|2026-02-25,6.8695|2026-02-26,6.8413|2026-02-27,6.8582|2026-03-02,6.8825|2026-03-03,6.9076|2026-03-04,6.8973|2026-03-05,6.9011|2026-03-06,6.9047|2026-03-09,6.9173|2026-03-10,6.8772|2026-03-11,6.8662|2026-03-12,6.869|2026-03-13,6.8966|2026-03-16,6.8961|2026-03-17,6.8868|2026-03-18,6.8882|2026-03-19,6.9004|2026-03-20,6.8943|2026-03-23,6.8917|2026-03-24,6.8934|2026-03-25,6.8995|2026-03-26,6.9102|2026-03-27,6.9138|2026-03-30,6.9114|2026-03-31,6.9004|2026-04-01,6.8738|2026-04-02,6.8976|2026-04-07,6.8574|2026-04-08,6.8297|2026-04-09,6.8347|2026-04-10,6.8284|2026-04-13,6.8322|2026-04-14,6.8158|2026-04-15,6.8211|2026-04-16,6.8213|2026-04-17,6.8223|2026-04-20,6.8177|2026-04-21,6.8158|2026-04-22,6.8244|2026-04-23,6.835|2026-04-24,6.8363|2026-04-27,6.8231|2026-04-28,6.8388|2026-04-29,6.8335|2026-04-30,6.8287|2026-05-04,6.8303|2026-05-05,6.8302|2026-05-06,6.8112|2026-05-07,6.8019|2026-05-08,6.8012|2026-05-11,6.7965|2026-05-12,6.7921|2026-05-13,6.791|2026-05-14,6.7852|2026-05-15,6.8106|2026-05-18,6.8002|2026-05-19,6.8061|2026-05-20,6.8028|2026-05-21,6.8022|2026-05-22,6.7953|2026-05-25,6.7843|2026-05-26,6.7852|2026-05-27,6.7821|2026-05-28,6.7799|2026-05-29,6.7668|2026-06-01,6.7651|2026-06-02,6.7626|2026-06-03,6.7694|2026-06-04,6.7739|2026-06-05,6.7656|2026-06-08,6.7819|2026-06-09,6.7715|2026-06-10,6.7807|2026-06-11,6.7774|2026-06-12,6.7623|2026-06-15,6.757|2026-06-16,6.7564|2026-06-17,6.7595|2026-06-18,6.7716|2026-06-19,6.7693|2026-06-22,6.7748|2026-06-23,6.7857|2026-06-24,6.8109|2026-06-25,6.7982|2026-06-26,6.7982|2026-06-29,6.794|2026-06-30,6.7855|2026-07-01,6.7945|2026-07-02,6.789|2026-07-03,6.7814|2026-07-06,6.7957|2026-07-07,6.7935|2026-07-08,6.8002|2026-07-09,6.796|2026-07-10,6.7745|2026-07-13,6.7776|2026-07-14,6.7801|2026-07-15,6.7743|2026-07-16,6.7669|2026-07-17,6.7775|2026-07-20,6.7669|2026-07-21,6.7661|2026-07-22,6.773|2026-07-23,6.7703|2026-07-24,6.7722|2026-07-27,6.7661|2026-07-28,6.7713|2026-07-29,6.7663|2026-07-30,6.7551|2026-07-31,6.7513|2026-08-03,6.7526|2026-08-04,6.7535|2026-08-05,6.75|2026-08-06,6.7491|2026-08-07,6.7476|2026-08-10,6.7444|2026-08-11,6.7453|2026-08-12,6.7432|2026-08-13,6.743|2026-08-14,6.7413|2026-08-17,6.7394|2026-08-18,6.7423|2026-08-19,6.7382|2026-08-20,6.7236|2026-08-21,6.7206|2026-08-24,6.7227|2026-08-25,6.7198|2026-08-26,6.7205|2026-08-27,6.7203|2026-08-28,6.7209|2026-08-31,6.7197|2026-09-01,6.7223|2026-09-02,6.7215|2026-09-03,6.7191|2026-09-04,6.7109|2026-09-07,6.711|2026-09-08,6.7105|2026-09-09,6.7078|2026-09-10,6.7063|2026-09-11,6.7082|2026-09-14,6.7084|2026-09-15,6.7115|2026-09-16,6.7071|2026-09-17,6.7075|2026-09-18,6.6976|2026-09-21,6.6954|2026-09-22,6.7001|2026-09-23,6.7074|2026-09-24,6.7126|2026-09-25,6.7132|2026-09-28,6.7105|2026-09-29,6.7034|2026-09-30,6.7045|2026-10-01,6.7045|2026-10-02,6.7046|2026-10-05,6.7046|2026-10-06,6.7046|2026-10-07,6.7046|2026-10-08,6.7023|2026-10-09,6.6921|2026-10-12,6.6928|2026-10-13,6.6938|2026-10-14,6.6927|2026-10-15,6.691|2026-10-16,6.6862|2026-10-19,6.6807|2026-10-20,6.678|2026-10-21,6.6761|2026-10-22,6.6743|2026-10-23,6.6702|2026-10-26,6.6681|2026-10-27,6.6675|2026-10-28,6.6664|2026-10-29,6.6616|2026-10-30,6.6529|2026-11-02,6.6483|2026-11-03,6.6723|2026-11-04,6.6723|2026-11-05,6.6684|2026-11-06,6.6713|2026-11-09,6.6728|2026-11-10,6.6703|2026-11-11,6.6707|2026-11-12,6.6683|2026-11-13,6.6719|2026-11-16,6.6665|2026-11-17,6.6661|2026-11-18,6.6672|2026-11-19,6.6667|2026-11-20,6.6777|2026-11-23,6.6647|2026-11-24,6.6645|2026-11-25,6.6757|2026-11-26,6.6602|2026-11-27,6.6544"
+  .split("|").map(item => {
+    const [date, rate] = item.split(",");
+    return [date, parseFloat(rate)];
+  });
+const TREND_END = TREND_SEED[TREND_SEED.length - 1][0];
+
 const state = {
   amount: "100",
   from: "USD",
   to: "CNY",
   base: "USD",
   snapshot: EMBEDDED,
-  fromCache: true
+  fromCache: true,
+  trend: { from: "USD", to: "CNY", range: 30, points: null, loading: false, stale: true }
 };
 
 /* ================= 工具 ================= */
@@ -700,6 +823,165 @@ function renderRates() {
   });
 }
 
+
+/* ================= 走势页 ================= */
+function shiftDays(iso, delta) {
+  const d = new Date(iso + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
+function axisFmt(v, span) {
+  const digits = span >= 100 ? 0 : span >= 10 ? 1 : span >= 1 ? 2 : span >= 0.1 ? 3 : 4;
+  return v.toFixed(digits);
+}
+
+/* 折线图：SVG 只画网格/面积/曲线（非等比缩放），文字与末点用 HTML 定位避免变形 */
+function chartMarkup(points) {
+  const values = points.map(p => p[1]);
+  const min = Math.min(...values), max = Math.max(...values);
+  const span = (max - min) || Math.max(max * 0.01, 1e-6);
+  const lo = min - span * 0.12, hi = max + span * 0.12;
+  const n = points.length;
+  const xOf = i => (n === 1 ? 50 : i / (n - 1) * 100);
+  const yOf = v => 96 - (v - lo) / (hi - lo) * 88;
+
+  const line = points.map((p, i) => `${i ? "L" : "M"}${xOf(i).toFixed(2)},${yOf(p[1]).toFixed(2)}`).join(" ");
+  const area = `${line} L100,96 L0,96 Z`;
+
+  let grid = "";
+  for (let i = 0; i < 4; i++) {
+    const y = 8 + 88 * i / 3;
+    grid += `<line x1="0" y1="${y.toFixed(2)}" x2="100" y2="${y.toFixed(2)}" stroke="var(--outline-variant)" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".55"/>`;
+  }
+
+  const labels = [0, 1, 2, 3].map(i => {
+    const v = hi - (hi - lo) * i / 3;
+    const top = (8 + 88 * i / 3).toFixed(2);
+    return `<span style="top:${top}%">${axisFmt(v, hi - lo)}</span>`;
+  }).join("");
+
+  const lastY = yOf(points[n - 1][1]).toFixed(2);
+
+  return `
+    <div class="chart-wrap">
+      <svg class="trend-chart" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--primary)" stop-opacity=".26"/>
+            <stop offset="1" stop-color="var(--primary)" stop-opacity=".02"/>
+          </linearGradient>
+        </defs>
+        ${grid}
+        <path d="${area}" fill="url(#trendFill)"/>
+        <path d="${line}" fill="none" stroke="var(--primary)" stroke-width="2"
+              vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="chart-ylabels">${labels}</div>
+      <div style="position:absolute;right:0;top:${lastY}%;width:9px;height:9px;border-radius:50%;
+                  background:var(--primary);border:2px solid var(--surface);
+                  transform:translate(-50%,-50%)"></div>
+    </div>`;
+}
+
+function renderTrend() {
+  const t = state.trend;
+  const from = find(t.from), to = find(t.to);
+  $("trendFromText").textContent = `${from.code} ${from.nameZh}`;
+  $("trendToText").textContent = `${to.code} ${to.nameZh}`;
+  $("trendTitle").textContent = `${from.code} → ${to.code}`;
+
+  const stats = ["statLatest", "statChange", "statHigh", "statLow"];
+  const caps = ["statLatestCap", "statHighCap", "statLowCap"];
+  const pts = t.points;
+
+  if (!pts || !pts.length) {
+    $("trendChartWrap").innerHTML =
+      `<div class="trend-empty">${t.loading ? "正在获取历史汇率…" : "所选区间暂无可用的汇率数据"}</div>`;
+    $("trendSub").textContent = t.loading ? "正在获取历史汇率…" : "—";
+    $("trendStart").textContent = "";
+    $("trendEnd").textContent = "";
+    $("trendBadge").hidden = true;
+    stats.forEach(id => { $(id).textContent = "—"; $(id).className = "stat-value"; });
+    caps.forEach(id => $(id).textContent = "");
+    return;
+  }
+
+  const first = pts[0], latest = pts[pts.length - 1];
+  let high = pts[0], low = pts[0];
+  for (const p of pts) {
+    if (p[1] >= high[1]) high = p;
+    if (p[1] < low[1]) low = p;
+  }
+  const ratio = pts.length > 1 && first[1] > 0 ? (latest[1] - first[1]) / first[1] : null;
+
+  $("trendSub").textContent = `${from.nameZh}兑${to.nameZh} · ${pts.length} 个交易日`;
+  $("trendChartWrap").innerHTML = chartMarkup(pts);
+  $("trendStart").textContent = first[0];
+  $("trendEnd").textContent = latest[0];
+  $("trendBadge").hidden = !t.stale;
+
+  $("statLatest").textContent = fmtRate(latest[1]);
+  $("statLatestCap").textContent = latest[0];
+
+  const changeEl = $("statChange");
+  if (ratio == null) {
+    changeEl.textContent = "—";
+    changeEl.className = "stat-value";
+  } else {
+    const pct = ratio * 100;
+    changeEl.textContent = `${pct > 0 ? "+" : ""}${pct.toFixed(2)}%`;
+    changeEl.className = "stat-value " + (pct > 0 ? "up" : pct < 0 ? "down" : "");
+  }
+
+  $("statHigh").textContent = fmtRate(high[1]);
+  $("statHighCap").textContent = high[0];
+  $("statLow").textContent = fmtRate(low[1]);
+  $("statLowCap").textContent = low[0];
+}
+
+async function loadTrend() {
+  const t = state.trend;
+  if (t.from === t.to) {
+    t.points = null;
+    t.loading = false;
+    renderTrend();
+    showToast("同币种之间没有汇率走势");
+    return;
+  }
+  const end = TREND_END;
+  const start = shiftDays(end, -(t.range - 1));
+  t.loading = true;
+  t.points = null;
+  renderTrend();
+
+  if (t.from === "USD" && t.to === "CNY") {
+    t.points = TREND_SEED.filter(p => p[0] >= start && p[0] <= end);
+    t.stale = true;
+    t.loading = false;
+    renderTrend();
+    return;
+  }
+
+  try {
+    const resp = await fetch(`https://api.frankfurter.dev/v1/${start}..${end}?base=${t.from}&symbols=${t.to}`);
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const data = await resp.json();
+    const points = Object.keys(data.rates || {}).sort()
+      .map(day => [day, data.rates[day][t.to]])
+      .filter(p => typeof p[1] === "number" && p[1] > 0);
+    t.points = points;
+    t.stale = false;
+    t.loading = false;
+    renderTrend();
+  } catch (e) {
+    t.points = null;
+    t.loading = false;
+    renderTrend();
+    showToast("网络不可用，目前可离线演示 USD → CNY 的走势");
+  }
+}
+
 function buildMenu(menuId, current, onPick) {
   const menu = $(menuId);
   const items = CATALOG.filter(c => state.snapshot.rates[c.code] != null);
@@ -726,6 +1008,8 @@ function toggleDD(id) {
     if (id === "ddFrom") buildMenu("fromMenu", state.from, code => { state.from = code; renderConvert(); });
     if (id === "ddTo") buildMenu("toMenu", state.to, code => { state.to = code; renderConvert(); });
     if (id === "ddBase") buildMenu("baseMenu", state.base, code => { state.base = code; renderRates(); });
+    if (id === "ddTrendFrom") buildMenu("trendFromMenu", state.trend.from, code => { state.trend.from = code; loadTrend(); });
+    if (id === "ddTrendTo") buildMenu("trendToMenu", state.trend.to, code => { state.trend.to = code; loadTrend(); });
   }
 }
 function closeAllDD() {
@@ -742,14 +1026,20 @@ function switchTab(name) {
   document.querySelectorAll(".tab").forEach(t =>
     t.classList.toggle("active", t.dataset.tab === name));
   if (deviceMode === "tablet") {
-    // 平板双栏：两个页面同时可见
+    // 平板双栏：左栏固定换算，右栏在「汇率表 / 走势」之间切换
     $("view-convert").hidden = false;
-    $("view-rates").hidden = false;
+    $("view-rates").hidden = name === "trend";
+    $("view-trend").hidden = name !== "trend";
   } else {
     $("view-convert").hidden = name !== "convert";
     $("view-rates").hidden = name !== "rates";
+    $("view-trend").hidden = name !== "trend";
   }
   if (name === "rates") renderRates();
+  if (name === "trend") {
+    renderTrend();
+    if (!state.trend.points && !state.trend.loading) loadTrend();
+  }
   if (name === "convert" || deviceMode === "tablet") fitResultNum();
 }
 document.querySelectorAll(".tab").forEach(t =>
@@ -763,6 +1053,7 @@ function setDeviceMode(mode) {
   const active = document.querySelector(".tab.active").dataset.tab;
   switchTab(active);
   if (mode === "tablet") renderRates();
+  renderTrend();
   fitResultNum();
 }
 addEventListener("resize", fitResultNum);
@@ -786,6 +1077,21 @@ document.querySelectorAll("[data-quick]").forEach(btn => {
     $("amountInput").value = state.amount;
     renderConvert();
   });
+});
+
+$("rangeChips").querySelectorAll(".chip").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.trend.range = parseInt(btn.dataset.range, 10);
+    $("rangeChips").querySelectorAll(".chip").forEach(b =>
+      b.classList.toggle("selected", b === btn));
+    loadTrend();
+  });
+});
+
+$("trendSwapBtn").addEventListener("click", () => {
+  [state.trend.from, state.trend.to] = [state.trend.to, state.trend.from];
+  loadTrend();
+  showToast(`已互换：${find(state.trend.from).code} ⇄ ${find(state.trend.to).code}`);
 });
 
 $("swapBtn").addEventListener("click", () => {

@@ -39,4 +39,20 @@ class FormatUtilsTest {
         assertEquals(0.0, FormatUtils.parseAmount("abc"), 1e-12)
         assertEquals(12.5, FormatUtils.parseAmount("12.5"), 1e-12)
     }
+
+    @Test
+    fun `坐标轴刻度按跨度选择小数位`() {
+        // 跨度大于 1 时两位小数足够，四舍五入到刻度值
+        assertEquals("6.65", FormatUtils.formatAxis(6.6483, 1.0))
+        assertEquals("175.86", FormatUtils.formatAxis(175.86, 6.0))
+        // 跨度很小（汇率窄幅波动）时保留四位，避免相邻刻度显示成同一个数
+        assertEquals("6.6483", FormatUtils.formatAxis(6.6483, 0.03))
+        // 跨度很大（韩元、日元级别）时不留小数
+        assertEquals("1345", FormatUtils.formatAxis(1345.2, 120.0))
+    }
+
+    @Test
+    fun `坐标轴刻度的非有限值降级`() {
+        assertEquals("—", FormatUtils.formatAxis(Double.NaN, 1.0))
+    }
 }
