@@ -4,11 +4,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /**
- * 缓存新鲜度：以欧洲央行发布时刻（工作日 16:00 欧洲时间）为界
+ * 缓存新鲜度：以欧洲央行发布时刻（工作日 16:00 欧洲时间）为界，
+ * 并在发布后用数据日期交叉校验接口是否已经更新
  */
 class RateFreshnessTest {
 
@@ -41,23 +43,60 @@ class RateFreshnessTest {
     @Test
     fun `周一上午周五收盘后抓的缓存仍然新鲜`() {
         val fetchedAt = at(2026, 11, 20, 17).toInstant().toEpochMilli()
-        assertTrue(RateFreshness.isFresh(fetchedAt, at(2026, 11, 23, 10)))
+        assertTrue(RateFreshness.isFresh(fetchedAt, null, at(2026, 11, 23, 10)))
     }
 
     @Test
     fun `周一下午16点后周五的缓存已过期`() {
         val fetchedAt = at(2026, 11, 20, 17).toInstant().toEpochMilli()
-        assertFalse(RateFreshness.isFresh(fetchedAt, at(2026, 11, 23, 17)))
+        assertFalse(RateFreshness.isFresh(fetchedAt, null, at(2026, 11, 23, 17)))
     }
 
     @Test
     fun `发布时刻整点视为已发布`() {
         val fetchedAt = at(2026, 11, 23, 16).toInstant().toEpochMilli()
-        assertTrue(RateFreshness.isFresh(fetchedAt, at(2026, 11, 23, 16)))
+        assertTrue(RateFreshness.isFresh(fetchedAt, null, at(2026, 11, 23, 16)))
     }
 
     @Test
     fun `周一零点等于上周五的发布窗口`() {
         assertEquals(at(2026, 11, 20, 16), RateFreshness.lastPublishInstant(monday))
+    }
+
+    // ---------- 数据日期交叉校验 ----------
+
+    @Test
+    fun `发布后拿到旧数据 宽限期内先沿用`() {
+        // 周一 16:05 抓到的仍是上周五的汇率：接口还没更新
+        val fetchedAt = at(2026, 11, 23, 16, 5).toInstant().toEpochMilli()
+        val dataDate = LocalDate.parse("2026-11-20")
+        assertTrue(RateFreshness.isFresh(fetchedAt, dataDate, at(2026, 11, 23, 16, 10)))
+    }
+
+    @Test
+    fun `超过宽限期数据仍落后则判定过期`() {
+        val fetchedAt = at(2026, 11, 23, 16, 5).toInstant().toEpochMilli()
+        val dataDate = LocalDate.parse("2026-11-20")
+        assertFalse(RateFreshness.isFresh(fetchedAt, dataDate, at(2026, 11, 23, 16, 30)))
+    }
+
+    @Test
+    fun `数据日期已跟上发布日则视为新鲜`() {
+        val fetchedAt = at(2026, 11, 23, 16, 2).toInstant().toEpochMilli()
+        assertTrue(RateFreshness.isFresh(fetchedAt, LocalDate.parse("2026-11-23"), at(2026, 11, 23, 23)))
+    }
+
+    @Test
+    fun `未传数据日期时只按抓取时刻判断`() {
+        val fetchedAt = at(2026, 11, 23, 16, 5).toInstant().toEpochMilli()
+        assertTrue(RateFreshness.isFresh(fetchedAt, null, at(2026, 11, 23, 23)))
+    }
+
+    @Test
+    fun `数据日期长期落后 跨天后仍判过期`() {
+        // 节假日没有发布，缓存日期停在周五；第二天再打开应当重新请求一次
+        val fetchedAt = at(2026, 11, 23, 16, 5).toInstant().toEpochMilli()
+        val dataDate = LocalDate.parse("2026-11-20")
+        assertFalse(RateFreshness.isFresh(fetchedAt, dataDate, at(2026, 11, 24, 9)))
     }
 }

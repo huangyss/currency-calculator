@@ -84,6 +84,15 @@ fun TrendSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                // 刷新中且已有旧图：只在标题旁给一个小圆环，图表保持不动，避免整块闪成空白
+                if (trend.loading && series != null) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
                 if (trend.stale) {
                     Surface(
                         shape = MaterialTheme.shapes.small,
@@ -119,25 +128,41 @@ fun TrendSection(
             when {
                 sameCurrency -> HintText(stringResource(R.string.msg_trend_same_currency))
 
-                trend.error != null -> TrendInlineError(
+                series == null && trend.error != null -> TrendInlineError(
                     message = trend.error,
                     onRetry = onRetry
                 )
 
-                trend.loading && series == null -> TrendInlineLoading()
+                series == null && trend.loading -> TrendInlineLoading()
 
                 series == null || series.isEmpty -> HintText(stringResource(R.string.msg_trend_empty))
 
                 series.points.size < 2 -> HintText(stringResource(R.string.msg_trend_too_few))
 
                 else -> {
+                    // 刷新失败但旧图还在：留着图，上面加一行提示，不让整块内容消失
+                    if (trend.error != null) {
+                        TrendRefreshError(message = trend.error, onRetry = onRetry)
+                        Spacer(Modifier.height(8.dp))
+                    }
                     Text(
                         text = stringResource(R.string.msg_trading_days, series.points.size),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
-                    RateChart(series = series, height = 176.dp)
+                    RateChart(
+                        series = series,
+                        height = 176.dp,
+                        contentDescription = stringResource(
+                            R.string.desc_trend_chart,
+                            base.code,
+                            quote.code,
+                            stringResource(trend.range.labelRes()),
+                            FormatUtils.formatRate(series.latest?.rate ?: Double.NaN),
+                            changePercentText(series)
+                        )
+                    )
                     ChartAxisLabels(series = series)
                     Spacer(Modifier.height(16.dp))
                     TrendStats(series = series)
@@ -160,6 +185,32 @@ private fun TrendRange.labelRes(): Int = when (this) {
     TrendRange.FIVE_YEARS -> R.string.range_5y
 }
 
+/** 区间涨跌的百分比文本；数据不足两个点时返回短横线 */
+private fun changePercentText(series: RateSeries): String {
+    val ratio = series.changeRatio ?: return "—"
+    val percent = ratio * 100
+    val sign = if (percent > 0) "+" else ""
+    return sign + String.format(Locale.US, "%.2f%%", percent)
+}
+
+@Composable
+private fun TrendRefreshError(message: String, onRetry: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(R.string.msg_trend_refresh_failed, message),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = onRetry) {
+            Text(stringResource(R.string.action_retry))
+        }
+    }
+}
+
 @Composable
 private fun TrendStats(series: RateSeries) {
     val dark = isSystemInDarkTheme()
@@ -172,11 +223,7 @@ private fun TrendStats(series: RateSeries) {
         ratio < 0 -> downColor
         else -> MaterialTheme.colorScheme.onSurface
     }
-    val changeText = ratio?.let {
-        val percent = it * 100
-        val sign = if (percent > 0) "+" else ""
-        sign + String.format(Locale.US, "%.2f%%", percent)
-    } ?: "—"
+    val changeText = changePercentText(series)
 
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         StatItem(

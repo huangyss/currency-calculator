@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
@@ -32,7 +34,9 @@ import com.exchangerate.calculator.ui.FormatUtils
 fun RateChart(
     series: RateSeries,
     modifier: Modifier = Modifier,
-    height: Dp = 196.dp
+    height: Dp = 196.dp,
+    /** 读屏用的整体描述（Canvas 内的曲线对无障碍服务不可见，必须由调用方概括） */
+    contentDescription: String? = null
 ) {
     val lineColor = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.outlineVariant
@@ -41,11 +45,15 @@ fun RateChart(
     // 末点外圈取卡片底色，形成描边（Card 默认容器色即 surfaceContainerLow）
     val chartBackground = MaterialTheme.colorScheme.surfaceContainerLow
     val textMeasurer = rememberTextMeasurer()
+    val chartDescription = contentDescription
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
+            .semantics {
+                if (chartDescription != null) this.contentDescription = chartDescription
+            }
     ) {
         val points = series.points
         if (points.size < 2) return@Canvas

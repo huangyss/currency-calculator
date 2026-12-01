@@ -1,7 +1,10 @@
 package com.exchangerate.calculator.data
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -13,28 +16,31 @@ data class HistoryResult(val series: RateSeries, val source: RateSource)
  * 走势仓库：按「基准币种 + 目标币种 + 区间」缓存时间序列。
  *
  * 缓存新鲜度沿用与实时汇率相同的判定（[RateFreshness]）：以欧洲央行发布时刻为界，
- * 而不是固定 TTL——同一发布周期内的数据本来就不会变。
+ * 而不是固定 TTL——同一发布周期内的数据本来就不会变；同时校验序列最后一天的日期，
+ * 识别「发布时刻已过、接口尚未更新」的情况。
+ *
+ * 5 年区间约 1300 个点，序列的序列化与反序列化都在 IO 线程完成。
  */
-class HistoryRepository(context: Context) {
+class HistoryRepository(context: Context) : HistoryStore {
 
     private val api = RatesApi()
-    private val prefs = context.getSharedPreferences("history_cache", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
 
-    suspend fun getSeries(
+    override suspend fun getSeries(
         base: String,
         quote: String,
         range: TrendRange,
-        forceRefresh: Boolean = false
-    ): HistoryResult {
+        forceRefresh: Boolean
+    ): HistoryResult = withContext(Dispatchers.IO) {
         val key = cacheKey(base, quote, range)
         if (!forceRefresh) {
             cached(key)?.let { (series, fetchedAt) ->
-                if (RateFreshness.isFresh(fetchedAt)) {
-                    return HistoryResult(series, RateSource.CACHE)
+                if (RateFreshness.isFresh(fetchedAt, series.latest?.date)) {
+                    return@withContext HistoryResult(series, RateSource.CACHE)
                 }
             }
         }
-        return try {
+        try {
             val end = LocalDate.now()
             val series = api.fetchTimeSeries(base, quote, range.startFrom(end), end)
             save(key, series)
@@ -43,7 +49,9 @@ class HistoryRepository(context: Context) {
             throw e
         } catch (e: Exception) {
             // 断网时仍可查看上一次的结果，由来源标记告知界面
-            cached(key)?.let { (series, _) -> return HistoryResult(series, RateSource.FALLBACK) }
+            cached(key)?.let { (series, _) ->
+                return@withContext HistoryResult(series, RateSource.FALLBACK)
+            }
             throw e
         }
     }
@@ -86,21 +94,23 @@ class HistoryRepository(context: Context) {
             ?: mutableListOf()
         index.remove(key)
         index.add(key)
-        val editor = prefs.edit()
-        while (index.size > MAX_ENTRIES) {
-            val evicted = index.removeAt(0)
-            editor.remove(evicted).remove("${evicted}_at")
+        prefs.edit {
+            while (index.size > MAX_ENTRIES) {
+                val evicted = index.removeAt(0)
+                remove(evicted)
+                remove("${evicted}_at")
+            }
+            putString(key, body.toString())
+            putLong("${key}_at", System.currentTimeMillis())
+            putString(KEY_INDEX, index.joinToString(","))
         }
-        editor.putString(key, body.toString())
-            .putLong("${key}_at", System.currentTimeMillis())
-            .putString(KEY_INDEX, index.joinToString(","))
-            .apply()
     }
 
     private fun cacheKey(base: String, quote: String, range: TrendRange): String =
         "${base}_${quote}_${range.name}"
 
     companion object {
+        private const val CACHE_NAME = "history_cache"
         private const val KEY_INDEX = "keys"
         private const val MAX_ENTRIES = 8
     }

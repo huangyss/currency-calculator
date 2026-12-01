@@ -19,11 +19,16 @@ data class RateSnapshot(
     val rates: Map<String, Double>,
     val fetchedAt: Long = System.currentTimeMillis()
 ) {
+    /** 数据日期；接口返回空串或非法格式时为 null */
+    val dataDate: LocalDate?
+        get() = runCatching { LocalDate.parse(date) }.getOrNull()
+
     /** from -> to 的汇率：1 from = ? to */
     fun rateBetween(from: String, to: String): Double? {
         val rFrom = rates[from] ?: return null
         val rTo = rates[to] ?: return null
-        if (rFrom <= 0.0) return null
+        // 两侧都必须为正：除数为 0 会得到 Infinity，被除数异常值会得出负汇率
+        if (rFrom <= 0.0 || rTo <= 0.0) return null
         return rTo / rFrom
     }
 }

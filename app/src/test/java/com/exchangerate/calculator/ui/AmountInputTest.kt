@@ -43,4 +43,41 @@ class AmountInputTest {
     fun `超过十二位则忽略本次输入`() {
         assertNull(AmountInput.sanitize("1234567890123"))
     }
+
+    // ---------- 全角与分隔符 ----------
+
+    @Test
+    fun `全角数字转半角`() {
+        assertEquals("123", AmountInput.sanitize("１２３"))
+        assertEquals("0.5", AmountInput.sanitize("０．５"))
+    }
+
+    @Test
+    fun `全角数字不会静默变成零`() {
+        assertEquals(100.0, FormatUtils.parseAmount(AmountInput.sanitize("１００")!!), 1e-9)
+    }
+
+    @Test
+    fun `单个逗号按小数点处理`() {
+        assertEquals("1.5", AmountInput.sanitize("1,5"))
+        assertEquals("0.25", AmountInput.sanitize("0,25"))
+    }
+
+    @Test
+    fun `单个逗号后正好三位按千分位处理`() {
+        assertEquals("1234", AmountInput.sanitize("1,234"))
+        assertEquals("1234567", AmountInput.sanitize("1,234,567"))
+    }
+
+    @Test
+    fun `点与逗号同时出现时靠后的那个是小数点`() {
+        assertEquals("1234.56", AmountInput.sanitize("1,234.56"))
+        assertEquals("1234.56", AmountInput.sanitize("1.234,56"))
+    }
+
+    @Test
+    fun `粘贴带符号与空格的金额`() {
+        assertEquals("1234.5", AmountInput.sanitize("¥ 1,234.5"))
+        assertEquals("", AmountInput.sanitize("¥ —"))
+    }
 }

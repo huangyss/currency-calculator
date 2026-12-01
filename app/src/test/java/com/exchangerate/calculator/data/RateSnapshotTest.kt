@@ -51,4 +51,20 @@ class RateSnapshotTest {
     fun `汇率为零时返回null而不是无穷大`() {
         assertNull(snapshot.rateBetween("BAD", "CNY"))
     }
+
+    @Test
+    fun `目标汇率为零时同样返回null`() {
+        assertNull(snapshot.rateBetween("USD", "BAD"))
+    }
+
+    @Test
+    fun `数据日期可解析`() {
+        assertEquals(java.time.LocalDate.parse("2026-11-25"), snapshot.dataDate)
+    }
+
+    @Test
+    fun `数据日期为空时解析为null`() {
+        assertNull(snapshot.copy(date = "").dataDate)
+        assertNull(snapshot.copy(date = "not-a-date").dataDate)
+    }
 }

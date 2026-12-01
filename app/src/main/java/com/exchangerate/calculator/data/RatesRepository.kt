@@ -1,7 +1,10 @@
 package com.exchangerate.calculator.data
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /** 数据来源：决定界面要不要提示「离线缓存」 */
@@ -22,35 +25,38 @@ data class RateResult(val snapshot: RateSnapshot, val source: RateSource)
 /**
  * 汇率仓库：网络拉取 + 本地缓存（SharedPreferences）
  * 网络不可用时自动回退到最近一次缓存数据
+ *
+ * 缓存读写与 JSON 解析统一放在 IO 线程：即使是实时汇率，
+ * 启动时的缓存解析也不该占用调用方（主线程）的时间。
  */
-class RatesRepository(context: Context) {
+class RatesRepository(context: Context) : RatesStore {
 
     private val api = RatesApi()
-    private val prefs = context.getSharedPreferences("rates_cache", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
 
     /**
      * 获取汇率。
      * @param forceRefresh true 时跳过缓存直接请求网络
      * @return 快照与其来源；调用方据此决定是否展示「离线缓存」标识
      */
-    suspend fun getRates(forceRefresh: Boolean = false): RateResult {
+    override suspend fun getRates(forceRefresh: Boolean): RateResult = withContext(Dispatchers.IO) {
         if (!forceRefresh) {
             loadCache()?.let { cached ->
-                if (RateFreshness.isFresh(cached.fetchedAt)) {
-                    return RateResult(cached, RateSource.CACHE)
+                if (RateFreshness.isFresh(cached.fetchedAt, cached.dataDate)) {
+                    return@withContext RateResult(cached, RateSource.CACHE)
                 }
             }
         }
         try {
             val fresh = api.fetchUsdRates()
             saveCache(fresh)
-            return RateResult(fresh, RateSource.NETWORK)
+            RateResult(fresh, RateSource.NETWORK)
         } catch (e: CancellationException) {
             // 协程取消必须继续往上抛，否则会被当成网络失败而返回缓存
             throw e
         } catch (e: Exception) {
             // 网络失败时兜底返回缓存（即便已过期），由来源标记告知界面
-            loadCache()?.let { return RateResult(it, RateSource.FALLBACK) }
+            loadCache()?.let { return@withContext RateResult(it, RateSource.FALLBACK) }
             throw e
         }
     }
@@ -58,14 +64,15 @@ class RatesRepository(context: Context) {
     private fun saveCache(snapshot: RateSnapshot) {
         val ratesJson = JSONObject()
         snapshot.rates.forEach { (k, v) -> ratesJson.put(k, v) }
-        prefs.edit()
-            .putString(KEY_BODY, JSONObject().apply {
-                put("base", snapshot.base)
-                put("date", snapshot.date)
-                put("rates", ratesJson)
-            }.toString())
-            .putLong(KEY_FETCHED_AT, snapshot.fetchedAt)
-            .apply()
+        val body = JSONObject().apply {
+            put("base", snapshot.base)
+            put("date", snapshot.date)
+            put("rates", ratesJson)
+        }.toString()
+        prefs.edit {
+            putString(KEY_BODY, body)
+            putLong(KEY_FETCHED_AT, snapshot.fetchedAt)
+        }
     }
 
     private fun loadCache(): RateSnapshot? {
@@ -79,6 +86,7 @@ class RatesRepository(context: Context) {
     }
 
     companion object {
+        private const val CACHE_NAME = "rates_cache"
         private const val KEY_BODY = "body"
         private const val KEY_FETCHED_AT = "fetched_at"
     }
