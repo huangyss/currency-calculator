@@ -24,9 +24,11 @@
 
 ## 下载安装
 
-在 [Releases 页面](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新 APK（当前 v1.3.1），手机上打开即可安装，要求 **Android 9 及以上**。
+在 [Releases 页面](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新 APK（当前 v1.3.5），手机上打开即可安装，要求 **Android 9 及以上**。
 
 > 安装包使用 Android 调试签名，仅供体验；正式分发请自行配置签名后构建。
+>
+> Release 构建已开启 R8 混淆与资源压缩（APK 约 2.6 MB），混淆产物附 `mapping.txt` 用于还原堆栈。
 
 ## 功能
 
@@ -37,8 +39,9 @@
 | 汇率一览 | 以任意币种为基准查看全部汇率，点选即设为换算目标 |
 | 汇率走势 | 换算结果下方的折线图，币种对跟随换算选择，30 天 / 90 天 / 1 年 / 5 年四档区间，含最新价、区间涨跌与极值统计 |
 | 快捷金额 | 100 / 500 / 1000 / 5000 一键填入 |
+| 输入容错 | 全角数字自动转半角；粘贴 `1,234.56` 或欧洲写法 `1.234,56` 都能正确识别，不会差十倍 |
 | 离线可用 | 缓存汇率，断网时回退最近一次数据并明确标注「离线缓存」 |
-| 刷新不闪屏 | 已有数据时后台刷新，顶部显示进度，不清空当前内容 |
+| 刷新不闪屏 | 汇率与走势都保留旧内容，新数据到位后整体替换；刷新中只在标题旁显示小圆环 |
 | 大额不溢出 | 结果数字按可用宽度在 36sp–18sp 间自动缩放，始终单行完整显示 |
 | Material Design 3 | 支持动态取色（Android 12+）、深色模式、大字号跟随系统 |
 
@@ -60,8 +63,10 @@
 |------|------|
 | 语言 | Kotlin 2.4.21（AGP 9 内置 Kotlin 与 Compose 编译器插件） |
 | UI | Jetpack Compose + Material 3（compose-bom 2026.11.01） |
-| 架构 | ViewModel + StateFlow，单向数据流 |
+| 架构 | ViewModel + StateFlow，单向数据流；数据源经 `RatesStore` / `HistoryStore` 接口注入 |
+| AndroidX | core-ktx 1.19.1 / activity-compose 1.13.0 / lifecycle 2.11.1（对齐 compileSdk 37） |
 | 网络 | OkHttp 4.12 |
+| 混淆 | R8（release 开混淆与资源压缩，保留 mapping） |
 | 构建 | Gradle 9.6 / AGP 9.5.2 / JDK 17+ |
 | 兼容 | minSdk 28（Android 9）、targetSdk 37（Android 17）、compileSdk 37.2 |
 
@@ -77,7 +82,8 @@ app/src/main/java/com/exchangerate/calculator/
 │   ├── RateFreshness.kt         # 缓存新鲜度：以 ECB 发布时刻为界，而非挂钟 TTL
 │   ├── RateHistory.kt           # 走势序列：时间序列解析、极值与涨跌统计
 │   ├── HistoryRepository.kt     # 走势缓存（按币种对 + 区间）
-│   └── RatesRepository.kt       # 网络 + SharedPreferences 缓存，返回数据来源
+│   ├── RatesRepository.kt       # 网络 + SharedPreferences 缓存，返回数据来源
+│   └── Stores.kt                # 数据源接口，便于 ViewModel 单测注入假实现
 └── ui/
     ├── theme/                   # Material 3 主题（配色 / 字体）
     ├── components/CurrencyDropdown.kt
@@ -89,7 +95,7 @@ app/src/main/java/com/exchangerate/calculator/
     ├── AmountInput.kt           # 金额输入过滤（纯函数，可单测）
     └── FormatUtils.kt           # 数字格式化
 
-app/src/test/java/...            # 单元测试（6 个测试类，48 个用例）
+app/src/test/java/...            # 单元测试（7 个测试类，72 个用例）
 ```
 
 ## 构建
@@ -103,6 +109,7 @@ app/src/test/java/...            # 单元测试（6 个测试类，48 个用例�
 ```bash
 # 在仓库根目录执行；确认 local.properties 中 sdk.dir 指向本机 Android SDK
 ./gradlew assembleDebug        # 产物：app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease      # 混淆后的 release 包，沿用调试签名
 ./gradlew testDebugUnitTest    # 运行单元测试
 ```
 
@@ -110,7 +117,9 @@ app/src/test/java/...            # 单元测试（6 个测试类，48 个用例�
 
 汇率来自 [Frankfurter API](https://frankfurter.dev/)，即欧洲央行每个工作日约 16:00 CET 发布的参考汇率。
 
-缓存新旧不用固定 TTL 判定，而是比照 **ECB 的实际发布时刻**（工作日 16:00 CET/CEST，周末回退到最近一个工作日）：只要数据已覆盖最近一次发布，就视为最新。仓库会返回数据来源（`NETWORK` / `CACHE` / `FALLBACK`），界面据此标注「离线缓存」，不自行猜测。
+缓存新旧不用固定 TTL 判定，而是比照 **ECB 的实际发布时刻**（工作日 16:00 CET/CEST，周末回退到最近一个工作日）：只要数据已覆盖最近一次发布，就视为最新。
+
+发布时刻只是「应该有新数据」的时间点，接口本身可能滞后几分钟。因此还会交叉校验**数据自身的日期**：抓取时间在发布之后、但数据日期仍是上一交易日的，说明拿到的是发布前的旧值——这类缓存在 20 分钟宽限期内先沿用，超过后判定过期并重新拉取。仓库会返回数据来源（`NETWORK` / `CACHE` / `FALLBACK`），界面据此标注「离线缓存」，不自行猜测。
 
 走势数据同样按「币种对 + 区间」缓存，沿用同一套新鲜度判定，断网时可回看上次结果；5 年区间约 1300 个交易日，缓存只保留最近 8 组「币种对 + 区间」。
 
@@ -123,18 +132,19 @@ app/src/test/java/...            # 单元测试（6 个测试类，48 个用例�
 # 报告：app/build/reports/tests/testDebugUnitTest/index.html
 ```
 
-全部为纯 JVM 测试，不依赖设备或模拟器（6 个测试类、48 个用例）：
+全部为纯 JVM 测试，不依赖设备或模拟器（7 个测试类、72 个用例）：
 
 | 测试类 | 覆盖点 |
 |--------|--------|
-| `RateFreshnessTest` | 16:00 发布边界、周末回退、整点视为已发布 |
-| `RateSnapshotTest` | 交叉汇率推导、缺失币种、汇率为 0 时返回 `null` 而非无穷大 |
+| `RateFreshnessTest` | 16:00 发布边界、周末回退、整点视为已发布、数据日期交叉校验与 20 分钟宽限期 |
+| `RateSnapshotTest` | 交叉汇率推导、缺失币种、任一方向汇率为 0 时返回 `null`、数据日期解析 |
 | `RatesApiParseTest` | 正常响应、缺省 `base`、缺 `rates`、非法 JSON |
 | `FormatUtilsTest` | 千分位、零小数币种（JPY / KRW）、非有限值降级为「—」 |
-| `AmountInputTest` | 字符过滤、仅保留一个小数点、前导零规范化、长度上限 |
+| `AmountInputTest` | 字符过滤、仅保留一个小数点、前导零规范化、长度上限、全角数字、逗号作小数点 / 千分位 |
 | `RateHistoryTest` | 序列解析与排序、缺币种与非法日期跳过、极值并列取舍、变动率边界、30 天 / 1 年 / 5 年区间起始日（含闰年） |
+| `MainViewModelTest` | 初始化加载、同币种短路、切币种 / 区间联动、刷新失败保留旧序列、输入规范化、状态恢复 |
 
-`main` 分支的每次推送与 PR 都会触发 [GitHub Actions](.github/workflows/android.yml)：安装 Android 37.2 SDK → 跑单元测试 → 构建 APK → 上传产物。测试不通过则构建失败。
+`main` 分支的每次推送与 PR 都会触发 [GitHub Actions](.github/workflows/android.yml)：安装 Android 37.2 SDK → 跑单元测试 → 构建 debug 与 release（含 R8）→ 上传 APK 与 `mapping.txt`。测试或混淆失败则构建失败。
 
 ## 开发方式
 

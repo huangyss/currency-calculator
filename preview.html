@@ -924,11 +924,13 @@ function renderTrend() {
   $("statLowCap").textContent = low[0];
 }
 
-async function loadTrend() {
+async function loadTrend(keepPoints = false) {
   const t = state.trend;
   const from = state.from, to = state.to;
-  t.points = null;
-  t.stale = false;
+  if (!keepPoints) {
+    t.points = null;
+    t.stale = false;
+  }
 
   if (from === to) {
     t.loading = false;
@@ -961,7 +963,7 @@ async function loadTrend() {
     t.loading = false;
     renderTrend();
   } catch (e) {
-    t.points = null;
+    if (!keepPoints) t.points = null;
     t.loading = false;
     renderTrend();
     showToast("网络不可用：只有 USD → CNY 的一年内数据可离线演示");
@@ -1039,11 +1041,37 @@ document.querySelectorAll(".dev-btn").forEach(b =>
   b.addEventListener("click", () => setDeviceMode(b.dataset.device)));
 
 /* ================= 交互 ================= */
+/* 与 App 端 AmountInput 对齐：全角转半角、逗号按最后出现的分隔符判定 */
+function sanitizeAmount(raw) {
+  let text = "";
+  for (const ch of raw) {
+    const code = ch.charCodeAt(0);
+    if (code >= 0xFF10 && code <= 0xFF19) text += String.fromCharCode(code - 0xFEE0); // 全角数字
+    else if (ch === "." || ch === "．") text += ".";
+    else if (ch === "," || ch === "，") text += ",";
+    else if (ch >= "0" && ch <= "9") text += ch;
+  }
+  if (text.includes(",")) {
+    const lastDot = text.lastIndexOf(".");
+    const lastComma = text.lastIndexOf(",");
+    if (lastDot >= 0) {
+      // 点与逗号同时出现：靠后的那个是小数点
+      const decimal = Math.max(lastDot, lastComma);
+      text = [...text].map((ch, i) => i === decimal ? "." : (ch === "." || ch === "," ? "" : ch)).join("");
+    } else if (text.indexOf(",") !== lastComma) {
+      text = text.replace(/,/g, "");                       // 多个逗号按千分位
+    } else {
+      const after = text.length - lastComma - 1;
+      text = after === 3 && lastComma > 0 ? text.replace(/,/g, "") : text.replace(/,/g, ".");
+    }
+  }
+  const i = text.indexOf(".");
+  if (i >= 0) text = text.slice(0, i + 1) + text.slice(i + 1).replace(/\./g, "");
+  return text.slice(0, 12);
+}
+
 $("amountInput").addEventListener("input", (e) => {
-  let v = e.target.value.replace(/[^\d.]/g, "");
-  const i = v.indexOf(".");
-  if (i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, "");
-  if (v.length > 12) v = v.slice(0, 12);
+  const v = sanitizeAmount(e.target.value);
   e.target.value = v;
   state.amount = v;
   renderConvert();
@@ -1096,6 +1124,7 @@ $("refreshBtn").addEventListener("click", async () => {
     state.fromCache = false;
     renderConvert();
     renderRates();
+    await loadTrend(true);
     showToast("已更新至最新汇率 " + state.snapshot.date);
   } catch (err) {
     showToast("网络不可用，使用内置快照数据");

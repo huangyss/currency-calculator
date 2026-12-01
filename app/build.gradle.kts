@@ -15,8 +15,8 @@ android {
         applicationId = "com.exchangerate.calculator"
         minSdk = 28
         targetSdk = 37
-        versionCode = 6
-        versionName = "1.3.1"
+        versionCode = 7
+        versionName = "1.3.5"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -25,7 +25,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // 混淆 + 资源压缩：release 包体积与可逆向程度都更低
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // 尚未配置正式密钥，临时沿用 debug 签名；换机器构建会得到不同签名，无法覆盖安装
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -50,6 +54,12 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    lint {
+        // 依赖与 Gradle 的版本升级需要人工评估兼容性，不作为构建告警；
+        // 其余问题保持默认（有错即失败）
+        disable += setOf("NewerVersionAvailable", "AndroidGradlePluginVersion")
+    }
 }
 
 kotlin {
@@ -64,10 +74,11 @@ dependencies {
     implementation(composeBom)
     androidTestImplementation(composeBom)
 
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-savedstate:2.11.1")
 
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
@@ -83,6 +94,8 @@ dependencies {
     // 单元测试：JUnit4 + 真实的 org.json 实现（android.jar 中的 JSONObject 在 JVM 测试里是空桩）
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    // ViewModel 测试：替换 Dispatchers.Main，直接驱动 viewModelScope
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
