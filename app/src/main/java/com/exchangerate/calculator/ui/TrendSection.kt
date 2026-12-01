@@ -1,7 +1,11 @@
 package com.exchangerate.calculator.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,8 +26,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -84,15 +91,6 @@ fun TrendSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                // 刷新中且已有旧图：只在标题旁给一个小圆环，图表保持不动，避免整块闪成空白
-                if (trend.loading && series != null) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.width(8.dp))
-                }
                 if (trend.stale) {
                     Surface(
                         shape = MaterialTheme.shapes.small,
@@ -137,41 +135,111 @@ fun TrendSection(
 
                 series == null || series.isEmpty -> HintText(stringResource(R.string.msg_trend_empty))
 
+                // 切换币种/区间后请求失败：手上的图属于上一个选择，不能再按当前选择展示
+                trend.outdated && !trend.loading -> TrendInlineError(
+                    message = trend.error ?: stringResource(R.string.msg_trend_empty),
+                    onRetry = onRetry
+                )
+
                 series.points.size < 2 -> HintText(stringResource(R.string.msg_trend_too_few))
 
-                else -> {
-                    // 刷新失败但旧图还在：留着图，上面加一行提示，不让整块内容消失
-                    if (trend.error != null) {
-                        TrendRefreshError(message = trend.error, onRetry = onRetry)
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    Text(
-                        text = stringResource(R.string.msg_trading_days, series.points.size),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    RateChart(
-                        series = series,
-                        height = 176.dp,
-                        contentDescription = stringResource(
-                            R.string.desc_trend_chart,
-                            base.code,
-                            quote.code,
-                            stringResource(trend.range.labelRes()),
-                            FormatUtils.formatRate(series.latest?.rate ?: Double.NaN),
-                            changePercentText(series)
+                else -> TrendChartBlock(
+                    series = series,
+                    trend = trend,
+                    base = base,
+                    quote = quote,
+                    onRetry = onRetry
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 图表主体。切换币种或区间时不清空内容，而是把旧图淡化后盖一层遮罩，
+ * 新数据到达再整体替换——这样卡片高度始终不变，不会出现塌陷式的闪动。
+ */
+@Composable
+private fun TrendChartBlock(
+    series: RateSeries,
+    trend: TrendState,
+    base: Currency,
+    quote: Currency,
+    onRetry: () -> Unit
+) {
+    val switching = trend.loading
+    val dim by animateFloatAsState(
+        targetValue = if (switching) 0.25f else 1f,
+        animationSpec = tween(durationMillis = 180),
+        label = "trendDim"
+    )
+
+    Box {
+        Column(modifier = Modifier.alpha(dim)) {
+            // 同区间刷新失败但旧图还在：留着图，上面加一行提示，不让整块内容消失
+            if (trend.error != null) {
+                TrendRefreshError(message = trend.error, onRetry = onRetry)
+                Spacer(Modifier.height(8.dp))
+            }
+            Text(
+                text = stringResource(R.string.msg_trading_days, series.points.size),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            RateChart(
+                series = series,
+                height = 176.dp,
+                contentDescription = stringResource(
+                    R.string.desc_trend_chart,
+                    base.code,
+                    quote.code,
+                    stringResource(trend.range.labelRes()),
+                    FormatUtils.formatRate(series.latest?.rate ?: Double.NaN),
+                    changePercentText(series)
+                )
+            )
+            ChartAxisLabels(series = series)
+            Spacer(Modifier.height(16.dp))
+            TrendStats(series = series)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = stringResource(R.string.msg_trend_source),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (switching) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shadowElevation = 2.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp
                         )
-                    )
-                    ChartAxisLabels(series = series)
-                    Spacer(Modifier.height(16.dp))
-                    TrendStats(series = series)
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = stringResource(R.string.msg_trend_source),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.msg_trend_switching,
+                                stringResource(trend.range.labelRes())
+                            ),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
                 }
             }
         }

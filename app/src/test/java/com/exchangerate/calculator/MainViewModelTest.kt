@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -165,6 +166,40 @@ class MainViewModelTest {
 
         assertEquals(before + 1, history.calls.size)
         assertEquals(true, rates.lastForce)
+    }
+
+    @Test
+    fun `切换区间不会先把旧图清空`() {
+        var failAfterInit = false
+        val history = FakeHistoryStore { b, q, _ ->
+            if (failAfterInit) throw IllegalStateException("网络不可用")
+            HistoryResult(seriesOf(b, q), RateSource.NETWORK)
+        }
+        val vm = viewModel(history = history)
+        val old = vm.trend.value.series
+        assertNotNull(old)
+
+        failAfterInit = true
+        vm.onTrendRangeChange(TrendRange.YEAR)
+
+        val trend = vm.trend.value
+        assertSame(old, trend.series)                   // 图仍在原位，没有被清成 null
+        assertEquals(TrendRange.YEAR, trend.range)
+        assertEquals(TrendRange.MONTH, trend.loadedKey!!.range)
+        assertTrue(trend.outdated)                      // 界面据此判断为旧数据、盖遮罩
+        assertNotNull(trend.error)
+    }
+
+    @Test
+    fun `切换区间成功后数据的身份跟着更新`() {
+        val vm = viewModel()
+
+        vm.onTrendRangeChange(TrendRange.FIVE_YEARS)
+
+        val trend = vm.trend.value
+        assertEquals(TrendRange.FIVE_YEARS, trend.loadedKey!!.range)
+        assertFalse(trend.loading)
+        assertFalse(trend.outdated)
     }
 
     @Test

@@ -439,6 +439,21 @@
     background: var(--secondary-container); color: var(--on-secondary-container);
     border-color: transparent;
   }
+  /* 切换区间/币种时保留旧图，用遮罩过渡，避免高度塌陷式闪动 */
+  #trendChartWrap { position: relative; }
+  .trend-dim { opacity: .28; transition: opacity .18s ease; }
+  .chart-overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    gap: 9px; border-radius: 14px;
+    background: color-mix(in srgb, var(--surface) 58%, transparent);
+    font-size: 12px; font-weight: 600; color: var(--on-surface);
+  }
+  .chart-overlay .dot-spinner {
+    width: 15px; height: 15px; border-radius: 50%;
+    border: 2px solid var(--surface-variant); border-top-color: var(--primary);
+    animation: trend-spin .8s linear infinite;
+  }
+  @keyframes trend-spin { to { transform: rotate(360deg); } }
   .trend-empty {
     padding: 28px 12px; text-align: center; font-size: 13px;
     color: var(--on-surface-variant);
@@ -697,7 +712,7 @@ const state = {
   base: "USD",
   snapshot: EMBEDDED,
   fromCache: true,
-  trend: { range: 30, points: null, loading: false, stale: true }
+  trend: { range: 30, points: null, loadedKey: null, loading: false, stale: true }
 };
 
 /* ================= 工具 ================= */
@@ -860,6 +875,8 @@ function chartMarkup(points) {
     </div>`;
 }
 
+const RANGE_LABEL = { 30: "30 天", 90: "90 天", 365: "1 年", 1825: "5 年" };
+
 function renderTrend() {
   const t = state.trend;
   const from = find(state.from), to = find(state.to);
@@ -869,14 +886,22 @@ function renderTrend() {
   const caps = ["statLatestCap", "statHighCap", "statLowCap"];
   const pts = t.points;
   const hasData = !!pts && pts.length >= 2;
+  const key = `${state.from}/${state.to}/${t.range}`;
+  // 手上的图属于上一个币种对或区间：切换中盖遮罩，切换失败则不能按当前选择展示
+  const outdated = hasData && !!t.loadedKey && t.loadedKey !== key;
+  const switching = hasData && t.loading;
 
-  $("statGrid").hidden = !hasData;
-  $("trendSource").hidden = !hasData;
-  $("trendAxis").hidden = !hasData;
-  $("trendDays").hidden = !hasData;
-  $("trendBadge").hidden = !(hasData && t.stale);
+  $("statGrid").hidden = !hasData || (outdated && !switching);
+  $("trendSource").hidden = !hasData || (outdated && !switching);
+  $("trendAxis").hidden = !hasData || (outdated && !switching);
+  $("trendDays").hidden = !hasData || (outdated && !switching);
+  $("trendBadge").hidden = !(hasData && !outdated && t.stale);
 
-  if (!hasData) {
+  ["trendDays", "trendAxis", "statGrid", "trendSource"].forEach(id => {
+    $(id).classList.toggle("trend-dim", switching);
+  });
+
+  if (!hasData || (outdated && !switching)) {
     const msg = state.from === state.to
       ? "同一币种之间没有汇率波动，换一个币种试试"
       : t.loading
@@ -901,7 +926,11 @@ function renderTrend() {
   const ratio = pts.length > 1 && first[1] > 0 ? (latest[1] - first[1]) / first[1] : null;
 
   $("trendDays").textContent = `${pts.length} 个交易日`;
-  $("trendChartWrap").innerHTML = chartMarkup(pts);
+  $("trendChartWrap").innerHTML =
+    `<div class="${switching ? "trend-dim" : ""}">${chartMarkup(pts)}</div>` +
+    (switching
+      ? `<div class="chart-overlay"><span class="dot-spinner"></span>正在加载 ${RANGE_LABEL[t.range]}数据…</div>`
+      : "");
   $("trendStart").textContent = first[0];
   $("trendEnd").textContent = latest[0];
 
@@ -924,15 +953,15 @@ function renderTrend() {
   $("statLowCap").textContent = low[0];
 }
 
-async function loadTrend(keepPoints = false) {
+/* 无论刷新、换币种还是切区间，都保留当前图直到新数据到达，渲染层用遮罩过渡 */
+async function loadTrend() {
   const t = state.trend;
   const from = state.from, to = state.to;
-  if (!keepPoints) {
-    t.points = null;
-    t.stale = false;
-  }
+  const key = `${from}/${to}/${t.range}`;
 
   if (from === to) {
+    t.points = null;
+    t.loadedKey = null;
     t.loading = false;
     renderTrend();
     return;
@@ -946,6 +975,7 @@ async function loadTrend(keepPoints = false) {
   // 内置快照只覆盖最近一年，5 年区间需要联网
   if (from === "USD" && to === "CNY" && t.range <= 365) {
     t.points = TREND_SEED.filter(p => p[0] >= start && p[0] <= end);
+    t.loadedKey = key;
     t.stale = true;
     t.loading = false;
     renderTrend();
@@ -960,10 +990,12 @@ async function loadTrend(keepPoints = false) {
       .map(day => [day, data.rates[day][to]])
       .filter(p => typeof p[1] === "number" && p[1] > 0);
     t.points = points;
+    t.loadedKey = key;
+    t.stale = false;
     t.loading = false;
     renderTrend();
   } catch (e) {
-    if (!keepPoints) t.points = null;
+    // 不清图：同区间刷新继续显示原曲线，换区间失败则由 renderTrend 判为过期
     t.loading = false;
     renderTrend();
     showToast("网络不可用：只有 USD → CNY 的一年内数据可离线演示");
@@ -1124,7 +1156,7 @@ $("refreshBtn").addEventListener("click", async () => {
     state.fromCache = false;
     renderConvert();
     renderRates();
-    await loadTrend(true);
+    await loadTrend();
     showToast("已更新至最新汇率 " + state.snapshot.date);
   } catch (err) {
     showToast("网络不可用，使用内置快照数据");

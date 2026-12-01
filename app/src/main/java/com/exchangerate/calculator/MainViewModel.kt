@@ -45,6 +45,9 @@ data class ConverterState(
     val toCode: String = "CNY"
 )
 
+/** 一组走势数据的身份：币种对 + 区间 */
+data class TrendKey(val base: String, val quote: String, val range: TrendRange)
+
 /** 走势区状态：币种对跟随换算页，这里只保存区间与已加载的序列 */
 data class TrendState(
     val base: String = "USD",
@@ -53,9 +56,22 @@ data class TrendState(
     /** 正在请求（可能是首次加载，也可能是刷新时保留旧图的静默刷新） */
     val loading: Boolean = false,
     val series: RateSeries? = null,
+    /**
+     * [series] 实际对应的币种对与区间。
+     * 切换币种或区间后新数据还没到，这个值仍指向上一次的结果，界面据此判断
+     * 「图是旧的」，用遮罩过渡而不是先把图清空——清空会让卡片高度塌陷，看起来就是闪。
+     */
+    val loadedKey: TrendKey? = null,
     val stale: Boolean = false,
     val error: String? = null
-)
+) {
+    /** 当前选择对应的身份 */
+    val key: TrendKey get() = TrendKey(base, quote, range)
+
+    /** 已有图，但它不属于当前选择（切换中或切换后失败） */
+    val outdated: Boolean
+        get() = series != null && loadedKey != null && loadedKey != key
+}
 
 /**
  * 主界面 ViewModel：持有换算输入与汇率数据，负责拉取/缓存/互换逻辑。
@@ -129,7 +145,7 @@ class MainViewModel(
         if (force) {
             val converter = _converter.value
             if (converter.fromCode != converter.toCode && _trend.value.series != null) {
-                loadTrend(converter.fromCode, converter.toCode, force = true, keepSeries = true)
+                loadTrend(converter.fromCode, converter.toCode, force = true)
             }
         }
 
@@ -200,6 +216,7 @@ class MainViewModel(
                 quote = converter.toCode,
                 loading = false,
                 series = null,
+                loadedKey = null,
                 stale = false,
                 error = null
             )
@@ -221,25 +238,24 @@ class MainViewModel(
         savedState[KEY_RANGE] = range.name
         val converter = _converter.value
         if (converter.fromCode == converter.toCode) return
-        // 区间变了，旧序列不再对应，必须清空
+        // 旧图先留在原位，新数据到了再整体替换：先清空会让卡片高度塌陷，看起来像闪一下
         loadTrend(converter.fromCode, converter.toCode, force = false)
     }
 
     fun reloadTrend() {
         val converter = _converter.value
         if (converter.fromCode == converter.toCode) return
-        loadTrend(converter.fromCode, converter.toCode, force = true, keepSeries = true)
+        loadTrend(converter.fromCode, converter.toCode, force = true)
     }
 
     /**
-     * @param keepSeries 刷新同一币种对/区间时保留旧序列，避免图表闪成空白；
-     *   切换币种或区间时旧序列已经不对应，必须传 false
+     * 加载走势。无论刷新、换币种还是切区间，都**保留当前图**直到新数据到达，
+     * 由界面用 [TrendState.outdated] 判断这份图是否还对应得上，决定是否盖一层遮罩。
      */
     private fun loadTrend(
         base: String,
         quote: String,
-        force: Boolean,
-        keepSeries: Boolean = false
+        force: Boolean
     ) {
         trendJob?.cancel()
         val seq = ++trendSeq
@@ -249,8 +265,6 @@ class MainViewModel(
                 base = base,
                 quote = quote,
                 loading = true,
-                series = if (keepSeries) it.series else null,
-                stale = if (keepSeries) it.stale else false,
                 error = null
             )
         }
@@ -262,6 +276,7 @@ class MainViewModel(
                     _trend.update {
                         it.copy(
                             series = result.series,
+                            loadedKey = TrendKey(base, quote, range),
                             stale = result.source == RateSource.FALLBACK,
                             loading = false
                         )
@@ -271,7 +286,7 @@ class MainViewModel(
                 throw e
             } catch (e: Exception) {
                 if (seq == trendSeq) {
-                    // 保留已有序列：刷新失败时继续显示上一次的图，错误信息在图上方提示
+                    // 失败时不清图：同区间刷新继续显示原曲线，换区间失败则由界面判定为过期、改报错
                     _trend.update {
                         it.copy(loading = false, error = e.message ?: "获取历史汇率失败")
                     }

@@ -24,7 +24,7 @@
 
 ## 下载安装
 
-在 [Releases 页面](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新 APK（当前 v1.3.5），手机上打开即可安装，要求 **Android 9 及以上**。
+在 [Releases 页面](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新 APK（当前 v1.3.6），手机上打开即可安装，要求 **Android 9 及以上**。
 
 > 安装包使用 Android 调试签名，仅供体验；正式分发请自行配置签名后构建。
 >
@@ -41,7 +41,7 @@
 | 快捷金额 | 100 / 500 / 1000 / 5000 一键填入 |
 | 输入容错 | 全角数字自动转半角；粘贴 `1,234.56` 或欧洲写法 `1.234,56` 都能正确识别，不会差十倍 |
 | 离线可用 | 缓存汇率，断网时回退最近一次数据并明确标注「离线缓存」 |
-| 刷新不闪屏 | 汇率与走势都保留旧内容，新数据到位后整体替换；刷新中只在标题旁显示小圆环 |
+| 刷新不闪屏 | 汇率与走势都保留旧内容，新数据到位后整体替换；切换走势区间时旧图淡化并盖一层遮罩，卡片高度不跳 |
 | 大额不溢出 | 结果数字按可用宽度在 36sp–18sp 间自动缩放，始终单行完整显示 |
 | Material Design 3 | 支持动态取色（Android 12+）、深色模式、大字号跟随系统 |
 
@@ -95,7 +95,7 @@ app/src/main/java/com/exchangerate/calculator/
     ├── AmountInput.kt           # 金额输入过滤（纯函数，可单测）
     └── FormatUtils.kt           # 数字格式化
 
-app/src/test/java/...            # 单元测试（7 个测试类，72 个用例）
+app/src/test/java/...            # 单元测试（7 个测试类，74 个用例）
 ```
 
 ## 构建
@@ -132,7 +132,7 @@ app/src/test/java/...            # 单元测试（7 个测试类，72 个用例�
 # 报告：app/build/reports/tests/testDebugUnitTest/index.html
 ```
 
-全部为纯 JVM 测试，不依赖设备或模拟器（7 个测试类、72 个用例）：
+全部为纯 JVM 测试，不依赖设备或模拟器（7 个测试类、74 个用例）：
 
 | 测试类 | 覆盖点 |
 |--------|--------|
@@ -142,7 +142,7 @@ app/src/test/java/...            # 单元测试（7 个测试类，72 个用例�
 | `FormatUtilsTest` | 千分位、零小数币种（JPY / KRW）、非有限值降级为「—」 |
 | `AmountInputTest` | 字符过滤、仅保留一个小数点、前导零规范化、长度上限、全角数字、逗号作小数点 / 千分位 |
 | `RateHistoryTest` | 序列解析与排序、缺币种与非法日期跳过、极值并列取舍、变动率边界、30 天 / 1 年 / 5 年区间起始日（含闰年） |
-| `MainViewModelTest` | 初始化加载、同币种短路、切币种 / 区间联动、刷新失败保留旧序列、输入规范化、状态恢复 |
+| `MainViewModelTest` | 初始化加载、同币种短路、切币种 / 区间联动、切区间不清空旧图、刷新失败保留旧序列、输入规范化、状态恢复 |
 
 `main` 分支的每次推送与 PR 都会触发 [GitHub Actions](.github/workflows/android.yml)：安装 Android 37.2 SDK → 跑单元测试 → 构建 debug 与 release（含 R8）→ 上传 APK 与 `mapping.txt`。测试或混淆失败则构建失败。
 

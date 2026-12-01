@@ -30,6 +30,7 @@
     <string name="msg_trend_same_currency">同一币种之间没有汇率波动，换一个币种试试</string>
     <string name="msg_trend_empty">所选区间暂无可用的汇率数据，换个区间或币种试试</string>
     <string name="msg_trend_error">获取历史汇率失败</string>
+    <string name="msg_trend_switching">正在加载%1$s数据…</string>
     <string name="msg_trend_refresh_failed">刷新失败，显示上次数据：%1$s</string>
     <string name="desc_trend_chart">%1$s 兑 %2$s，%3$s区间走势，最新 %4$s，区间变动 %5$s</string>
     <string name="msg_trend_source">数据来源：欧洲央行参考汇率 · 周末与节假日无报价</string>
