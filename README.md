@@ -26,9 +26,11 @@
 
 在 [Releases 页面](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新 APK（当前 v1.3.6），手机上打开即可安装，要求 **Android 9 及以上**。
 
-> 安装包使用 Android 调试签名，仅供体验；正式分发请自行配置签名后构建。
->
-> Release 构建已开启 R8 混淆与资源压缩（APK 约 2.6 MB），混淆产物附 `mapping.txt` 用于还原堆栈。
+> [!WARNING]
+> **安装包使用 Android 调试签名，仅供体验，不可用于正式分发。**
+> 调试密钥由构建机器自动生成，换机器或重装 SDK 后就会变化，届时新包无法覆盖旧包，只能卸载重装（本地数据会丢失）；应用商店与企业 MDM 也会拒收。需要正式分发，请自行生成 release keystore 后构建。
+
+Release 构建已开启 R8 混淆与资源压缩（APK 约 2.6 MB），混淆产物附 `mapping.txt` 用于还原堆栈。
 
 ## 功能
 
