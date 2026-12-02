@@ -75,6 +75,11 @@ class HistoryRepository(context: Context) : HistoryStore {
         }
     }
 
+    /**
+     * 索引是「读出来—改—写回」的复合操作，必须串行化：
+     * 两次保存交错会让后写者覆盖前者的索引项，留下永远不会被淘汰的孤儿缓存。
+     */
+    @Synchronized
     private fun save(key: String, series: RateSeries) {
         val points = JSONArray()
         series.points.forEach { point ->

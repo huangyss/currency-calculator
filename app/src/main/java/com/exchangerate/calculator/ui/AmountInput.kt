@@ -41,9 +41,8 @@ object AmountInput {
         val normalizedInt = if (trimmedInt.isEmpty() && intPart.isNotEmpty()) "0" else trimmedInt
         var result = normalizedInt + rest
 
-        // 4. 单独一个小数点补成 "0."
-        if (result == ".") result = "0."
-
+        // 4. 单独的小数点原样保留：补成 "0." 会让光标停在 0 与点之间，
+        //    后续数字插到 0 前面，把 .123 变成 1.23（见 AmountInputTest）
         return if (result.length <= MAX_LENGTH) result else null
     }
 

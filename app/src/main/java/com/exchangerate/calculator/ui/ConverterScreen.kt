@@ -1,6 +1,8 @@
 package com.exchangerate.calculator.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,8 +47,10 @@ import com.exchangerate.calculator.RatesUiState
 import com.exchangerate.calculator.TrendState
 import com.exchangerate.calculator.data.Currency
 import com.exchangerate.calculator.data.CurrencyCatalog
+import com.exchangerate.calculator.data.RateErrorKind
 import com.exchangerate.calculator.data.TrendRange
 import com.exchangerate.calculator.ui.components.CurrencyDropdown
+import com.exchangerate.calculator.ui.components.SkeletonLine
 
 /**
  * 换算页：金额输入 + 币种选择 + 互换 + 结果展示，底部附带同币种对的汇率走势
@@ -93,7 +96,7 @@ fun ConverterScreen(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = MaterialTheme.typography.headlineMedium,
-                    supportingText = { Text("支持小数，最多 12 位") },
+                    supportingText = { Text(stringResource(R.string.label_amount_hint)) },
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -155,20 +158,27 @@ fun ConverterScreen(
         }
 
         // ---------- 结果区域 ----------
-        when (ratesState) {
-            is RatesUiState.Loading -> LoadingCard()
+        // 三态之间高度不同时用同一容器过渡，避免错误态切换时瞬跳
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize()
+        ) {
+            when (ratesState) {
+                is RatesUiState.Loading -> ResultSkeleton()
 
-            is RatesUiState.Error -> ErrorCard(
-                message = ratesState.message,
-                onRetry = onRetry
-            )
+                is RatesUiState.Error -> ErrorCard(
+                    kind = ratesState.kind,
+                    onRetry = onRetry
+                )
 
-            is RatesUiState.Success -> ResultCard(
-                converter = converter,
-                fromCurrency = fromCurrency,
-                toCurrency = toCurrency,
-                ratesState = ratesState
-            )
+                is RatesUiState.Success -> ResultCard(
+                    converter = converter,
+                    fromCurrency = fromCurrency,
+                    toCurrency = toCurrency,
+                    ratesState = ratesState
+                )
+            }
         }
 
         // ---------- 汇率走势 ----------
@@ -182,28 +192,41 @@ fun ConverterScreen(
     }
 }
 
+/**
+ * 结果卡加载态：与结果卡同结构、同字号占位。
+ * 数据到达时只替换内容，卡片高度不会变化。
+ */
 @Composable
-private fun LoadingCard() {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            CircularProgressIndicator()
-            Text(
-                text = stringResource(R.string.msg_loading),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+private fun ResultSkeleton() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        )
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            SkeletonLine(56.dp, MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                SkeletonLine(168.dp, MaterialTheme.typography.displaySmall)
+                Spacer(Modifier.width(10.dp))
+                SkeletonLine(44.dp, MaterialTheme.typography.headlineMedium)
+            }
+            SkeletonLine(92.dp, MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(16.dp))
+            SkeletonLine(56.dp, MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.height(4.dp))
+            SkeletonLine(208.dp, MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(12.dp))
+            SkeletonLine(184.dp, MaterialTheme.typography.labelMedium)
         }
     }
 }
 
 @Composable
-private fun ErrorCard(message: String, onRetry: () -> Unit) {
+private fun ErrorCard(kind: RateErrorKind, onRetry: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -224,7 +247,7 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
                 textAlign = TextAlign.Center
             )
             Text(
-                text = message,
+                text = stringResource(kind.messageRes()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f),
                 textAlign = TextAlign.Center
@@ -322,7 +345,7 @@ private fun ResultCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "数据日期 ${snapshot.date} · 欧洲央行参考汇率",
+                    text = stringResource(R.string.label_data_date, snapshot.date),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

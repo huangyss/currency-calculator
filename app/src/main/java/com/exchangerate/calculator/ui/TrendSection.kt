@@ -1,5 +1,6 @@
 package com.exchangerate.calculator.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -41,10 +42,13 @@ import androidx.compose.ui.unit.dp
 import com.exchangerate.calculator.R
 import com.exchangerate.calculator.TrendState
 import com.exchangerate.calculator.data.Currency
+import com.exchangerate.calculator.data.RateErrorKind
 import com.exchangerate.calculator.data.RateSeries
 import com.exchangerate.calculator.data.TrendRange
 import com.exchangerate.calculator.ui.components.ChartAxisLabels
 import com.exchangerate.calculator.ui.components.RateChart
+import com.exchangerate.calculator.ui.components.SkeletonBox
+import com.exchangerate.calculator.ui.components.SkeletonLine
 import java.util.Locale
 
 /**
@@ -64,7 +68,11 @@ fun TrendSection(
     val series = trend.series
     val sameCurrency = trend.base == trend.quote
 
-    Card(modifier = modifier.fillMaxWidth()) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .animateContentSize()
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             // ---------- 标题与区间 ----------
             Row(
@@ -86,7 +94,13 @@ fun TrendSection(
                         )
                     }
                     Text(
-                        text = "${base.code} → ${quote.code} · ${base.nameZh}兑${quote.nameZh}",
+                        text = stringResource(
+                            R.string.label_trend_pair,
+                            base.code,
+                            quote.code,
+                            base.nameZh,
+                            quote.nameZh
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -127,17 +141,17 @@ fun TrendSection(
                 sameCurrency -> HintText(stringResource(R.string.msg_trend_same_currency))
 
                 series == null && trend.error != null -> TrendInlineError(
-                    message = trend.error,
+                    kind = trend.error,
                     onRetry = onRetry
                 )
 
-                series == null && trend.loading -> TrendInlineLoading()
+                series == null && trend.loading -> TrendSkeleton()
 
                 series == null || series.isEmpty -> HintText(stringResource(R.string.msg_trend_empty))
 
                 // 切换币种/区间后请求失败：手上的图属于上一个选择，不能再按当前选择展示
                 trend.outdated && !trend.loading -> TrendInlineError(
-                    message = trend.error ?: stringResource(R.string.msg_trend_empty),
+                    kind = trend.error ?: RateErrorKind.UNKNOWN,
                     onRetry = onRetry
                 )
 
@@ -177,8 +191,8 @@ private fun TrendChartBlock(
     Box {
         Column(modifier = Modifier.alpha(dim)) {
             // 同区间刷新失败但旧图还在：留着图，上面加一行提示，不让整块内容消失
-            if (trend.error != null) {
-                TrendRefreshError(message = trend.error, onRetry = onRetry)
+            trend.error?.let { kind ->
+                TrendRefreshError(kind = kind, onRetry = onRetry)
                 Spacer(Modifier.height(8.dp))
             }
             Text(
@@ -262,13 +276,16 @@ private fun changePercentText(series: RateSeries): String {
 }
 
 @Composable
-private fun TrendRefreshError(message: String, onRetry: () -> Unit) {
+private fun TrendRefreshError(kind: RateErrorKind, onRetry: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = stringResource(R.string.msg_trend_refresh_failed, message),
+            text = stringResource(
+                R.string.msg_trend_refresh_failed,
+                stringResource(kind.messageRes())
+            ),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.weight(1f)
@@ -359,30 +376,49 @@ private fun StatItem(
     }
 }
 
+/**
+ * 走势卡加载态：图表位与统计行都按终态尺寸占位，
+ * 数据到达后高度不塌陷；用真实字号的透明文字撑高，放大字体也不裁切。
+ */
 @Composable
-private fun TrendInlineLoading() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 28.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(18.dp),
-            strokeWidth = 2.dp
-        )
-        Spacer(Modifier.size(10.dp))
-        Text(
-            text = stringResource(R.string.msg_loading_history),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+private fun TrendSkeleton() {
+    Column {
+        SkeletonLine(72.dp, MaterialTheme.typography.labelMedium)
+        Spacer(Modifier.height(8.dp))
+        SkeletonBox(height = 176.dp, modifier = Modifier.fillMaxWidth())
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            SkeletonLine(64.dp, MaterialTheme.typography.labelSmall)
+            SkeletonLine(64.dp, MaterialTheme.typography.labelSmall)
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatSkeleton(Modifier.weight(1f))
+            StatSkeleton(Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatSkeleton(Modifier.weight(1f))
+            StatSkeleton(Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        SkeletonLine(188.dp, MaterialTheme.typography.labelSmall)
     }
 }
 
 @Composable
-private fun TrendInlineError(message: String, onRetry: () -> Unit) {
+private fun StatSkeleton(modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        SkeletonLine(40.dp, MaterialTheme.typography.labelMedium)
+        SkeletonLine(72.dp, MaterialTheme.typography.titleLarge)
+        SkeletonLine(56.dp, MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun TrendInlineError(kind: RateErrorKind, onRetry: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.msg_trend_error),
@@ -390,7 +426,7 @@ private fun TrendInlineError(message: String, onRetry: () -> Unit) {
             color = MaterialTheme.colorScheme.error
         )
         Text(
-            text = message,
+            text = stringResource(kind.messageRes()),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

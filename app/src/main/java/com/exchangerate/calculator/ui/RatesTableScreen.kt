@@ -73,7 +73,11 @@ fun RatesTableScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "1 ${baseCurrency.code}（${baseCurrency.nameZh}）兑换各币种数量",
+                    text = stringResource(
+                        R.string.label_table_caption,
+                        baseCurrency.code,
+                        baseCurrency.nameZh
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -106,7 +110,7 @@ fun RatesTableScreen(
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = ratesState.message,
+                        text = stringResource(ratesState.kind.messageRes()),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center

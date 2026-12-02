@@ -35,6 +35,10 @@ jobs:
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
+      # assembleRelease 只跑 lintVital（致命项），全量检查必须单独执行
+      - name: Android Lint
+        run: ./gradlew lintDebug --stacktrace
+
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
 

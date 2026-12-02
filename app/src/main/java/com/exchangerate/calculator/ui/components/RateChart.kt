@@ -59,7 +59,7 @@ fun RateChart(
         if (points.size < 2) return@Canvas
 
         val chartLeft = 46.dp.toPx()
-        val chartRight = size.width - 4.dp.toPx()
+        val chartRight = size.width - 6.dp.toPx()
         val chartTop = 10.dp.toPx()
         val chartBottom = size.height - 6.dp.toPx()
         if (chartRight <= chartLeft || chartBottom <= chartTop) return@Canvas

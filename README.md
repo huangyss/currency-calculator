@@ -24,7 +24,7 @@
 
 ## 下载安装
 
-在 [Releases 页面](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新 APK（当前 v1.3.6），手机上打开即可安装，要求 **Android 9 及以上**。
+在 [Releases 页面](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新 APK（当前 v1.3.7），手机上打开即可安装，要求 **Android 9 及以上**。
 
 > [!WARNING]
 > **安装包使用 Android 调试签名，仅供体验，不可用于正式分发。**
@@ -38,7 +38,7 @@ Release 构建已开启 R8 混淆与资源压缩（APK 约 2.6 MB），混淆产
 |------|------|
 | 汇率换算 | 30 种常用货币，数据来自欧洲央行（ECB）每日参考汇率，经 Frankfurter 开放 API 获取，免密钥 |
 | 一键互换 | 点击中间 ⇅ 互换源币种与目标币种 |
-| 汇率一览 | 以任意币种为基准查看全部汇率，点选即设为换算目标 |
+| 汇率一览 | 以任意币种为基准查看全部汇率，点选即设为换算目标；基准与换算页各记各的，互不影响 |
 | 汇率走势 | 换算结果下方的折线图，币种对跟随换算选择，30 天 / 90 天 / 1 年 / 5 年四档区间，含最新价、区间涨跌与极值统计 |
 | 快捷金额 | 100 / 500 / 1000 / 5000 一键填入 |
 | 输入容错 | 全角数字自动转半角；粘贴 `1,234.56` 或欧洲写法 `1.234,56` 都能正确识别，不会差十倍 |
@@ -97,7 +97,7 @@ app/src/main/java/com/exchangerate/calculator/
     ├── AmountInput.kt           # 金额输入过滤（纯函数，可单测）
     └── FormatUtils.kt           # 数字格式化
 
-app/src/test/java/...            # 单元测试（7 个测试类，74 个用例）
+app/src/test/java/...            # 单元测试（7 个测试类，78 个用例）
 ```
 
 ## 构建
@@ -125,6 +125,8 @@ app/src/test/java/...            # 单元测试（7 个测试类，74 个用例�
 
 走势数据同样按「币种对 + 区间」缓存，沿用同一套新鲜度判定，断网时可回看上次结果；5 年区间约 1300 个交易日，缓存只保留最近 8 组「币种对 + 区间」。
 
+自动刷新失败（断网、接口异常、节假日数据未更新）后会冷却 15 分钟，期间切回前台不再重复请求；后台刷新是静默的，不会盖住走势图，也不弹错误提示。
+
 本应用仅供学习与日常换算参考，不构成任何交易依据。
 
 ## 测试
@@ -134,7 +136,7 @@ app/src/test/java/...            # 单元测试（7 个测试类，74 个用例�
 # 报告：app/build/reports/tests/testDebugUnitTest/index.html
 ```
 
-全部为纯 JVM 测试，不依赖设备或模拟器（7 个测试类、74 个用例）：
+全部为纯 JVM 测试，不依赖设备或模拟器（7 个测试类、78 个用例）：
 
 | 测试类 | 覆盖点 |
 |--------|--------|
@@ -142,11 +144,11 @@ app/src/test/java/...            # 单元测试（7 个测试类，74 个用例�
 | `RateSnapshotTest` | 交叉汇率推导、缺失币种、任一方向汇率为 0 时返回 `null`、数据日期解析 |
 | `RatesApiParseTest` | 正常响应、缺省 `base`、缺 `rates`、非法 JSON |
 | `FormatUtilsTest` | 千分位、零小数币种（JPY / KRW）、非有限值降级为「—」 |
-| `AmountInputTest` | 字符过滤、仅保留一个小数点、前导零规范化、长度上限、全角数字、逗号作小数点 / 千分位 |
+| `AmountInputTest` | 字符过滤、仅保留一个小数点、前导小数点不补 0、前导零规范化、长度上限、全角数字、逗号作小数点 / 千分位 |
 | `RateHistoryTest` | 序列解析与排序、缺币种与非法日期跳过、极值并列取舍、变动率边界、30 天 / 1 年 / 5 年区间起始日（含闰年） |
-| `MainViewModelTest` | 初始化加载、同币种短路、切币种 / 区间联动、切区间不清空旧图、刷新失败保留旧序列、输入规范化、状态恢复 |
+| `MainViewModelTest` | 初始化加载、同币种短路、切币种 / 区间联动、切区间不清空旧图、刷新失败保留旧序列、失败后 15 分钟冷却、后台静默刷新、汇率表基准独立、输入规范化、状态恢复 |
 
-`main` 分支的每次推送与 PR 都会触发 [GitHub Actions](.github/workflows/android.yml)：安装 Android 37.2 SDK → 跑单元测试 → 构建 debug 与 release（含 R8）→ 上传 APK 与 `mapping.txt`。测试或混淆失败则构建失败。
+`main` 分支的每次推送与 PR 都会触发 [GitHub Actions](.github/workflows/android.yml)：安装 Android 37.2 SDK → 跑单元测试 → 全量 Android Lint → 构建 debug 与 release（含 R8）→ 上传 APK 与 `mapping.txt`。测试、Lint 或混淆失败则构建失败。
 
 ## 开发方式
 

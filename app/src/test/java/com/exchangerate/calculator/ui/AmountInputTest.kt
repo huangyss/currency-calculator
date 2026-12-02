@@ -18,7 +18,18 @@ class AmountInputTest {
     @Test
     fun `只保留第一个小数点`() {
         assertEquals("1.23", AmountInput.sanitize("1.2.3"))
-        assertEquals("0.", AmountInput.sanitize("."))
+        assertEquals(".", AmountInput.sanitize("."))
+    }
+
+    /**
+     * 小数点不能被补成 "0."：输入框的 String 版本会保持原光标 offset，
+     * 补出来的 0 会把后续数字挤到整数位，".123" 变成 "1.23"。
+     */
+    @Test
+    fun `前导小数点原样保留且数值正确`() {
+        assertEquals(".123", AmountInput.sanitize(".123"))
+        assertEquals(0.123, FormatUtils.parseAmount(AmountInput.sanitize(".123")!!), 1e-9)
+        assertEquals(0.05, FormatUtils.parseAmount(AmountInput.sanitize(".05")!!), 1e-9)
     }
 
     @Test

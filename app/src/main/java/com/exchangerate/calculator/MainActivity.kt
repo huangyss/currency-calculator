@@ -74,6 +74,7 @@ fun MainApp(
     val converter by viewModel.converter.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val trend by viewModel.trend.collectAsStateWithLifecycle()
+    val tableBase by viewModel.tableBase.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
     // 从后台回来时按发布时刻复检：数据跨过央行发布周期才重新拉取
@@ -104,8 +105,8 @@ fun MainApp(
     val ratesScreen: @Composable (Modifier) -> Unit = { m ->
         RatesTableScreen(
             ratesState = uiState,
-            baseCode = converter.fromCode,
-            onBaseChange = viewModel::onFromChange,
+            baseCode = tableBase,
+            onBaseChange = viewModel::onTableBaseChange,
             onPickTarget = { code ->
                 viewModel.onToChange(code)
                 selectedTab = 0

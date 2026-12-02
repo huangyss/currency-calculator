@@ -2,13 +2,25 @@ package com.exchangerate.calculator.data
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * 一次汇率快照：以 base 为基准（默认 USD），rates[code] 表示 1 base = rates[code] code
@@ -34,17 +46,27 @@ data class RateSnapshot(
 }
 
 /**
+ * 全 App 共用一个 OkHttpClient：连接池与线程池复用，
+ * 避免实时汇率和走势各建一套连接池。
+ */
+internal object SharedHttp {
+    val client: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .build()
+    }
+}
+
+/**
  * 汇率 API：Frankfurter（欧洲央行每日参考汇率，免费无需密钥）
  *
  * 两个域名属于同一服务的新旧地址（旧域名 301 跳转到新域名），
  * 这里依次尝试只是为了避免单一入口故障，不构成互为备份的两套数据源。
  */
-class RatesApi {
-
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .build()
+class RatesApi(
+    private val client: OkHttpClient = SharedHttp.client
+) {
 
     private val hosts = listOf(
         "https://api.frankfurter.dev",
@@ -69,28 +91,63 @@ class RatesApi {
         RateSeriesParser.parse(body, quote)
     }
 
-    /** 依次尝试两个域名，取消异常照常透传 */
+    /** 依次尝试两个域名；协程取消时真正中断连接，取消异常照常透传 */
     private suspend fun <T> request(path: String, parseBody: (String) -> T): T = withContext(Dispatchers.IO) {
-        var lastError: Exception? = null
+        var lastError: Throwable? = null
+        var lastKind = RateErrorKind.UNKNOWN
         for (host in hosts) {
-            try {
-                val request = Request.Builder()
+            val call = client.newCall(
+                Request.Builder()
                     .url(host + path)
                     .header("Accept", "application/json")
                     .build()
-                client.newCall(request).execute().use { resp ->
-                    if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
-                    val body = resp.body?.string() ?: throw IOException("服务器返回空响应")
+            )
+            try {
+                call.await().use { resp ->
+                    if (!resp.isSuccessful) {
+                        throw RateException(RateErrorKind.SERVER, "HTTP ${resp.code}")
+                    }
+                    val body = resp.body?.string()
+                        ?: throw RateException(RateErrorKind.PARSE, "empty body")
                     return@withContext parseBody(body)
                 }
             } catch (e: CancellationException) {
                 // 协程取消不应被当成"换个端点再试一次"的理由
                 throw e
+            } catch (e: RateException) {
+                lastError = e
+                lastKind = e.kind
             } catch (e: Exception) {
                 lastError = e
+                lastKind = kindOf(e)
             }
         }
-        throw IOException("无法获取汇率数据，请检查网络连接", lastError)
+        throw RateException(lastKind, "all hosts failed", lastError)
+    }
+
+    /** 把阻塞的 execute() 包成可取消的挂起调用 */
+    private suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
+        cont.invokeOnCancellation { cancel() }
+        try {
+            val response = execute()
+            // 取消发生在响应返回途中：别把连接泄漏掉
+            if (cont.isActive) cont.resume(response) else response.close()
+        } catch (e: IOException) {
+            if (cont.isActive) cont.resumeWithException(e)
+        }
+    }
+
+    private fun kindOf(e: Throwable): RateErrorKind = when (e) {
+        is UnknownHostException,
+        is ConnectException,
+        is SocketTimeoutException,
+        is NoRouteToHostException,
+        is SocketException,
+        is SSLException -> RateErrorKind.NETWORK
+
+        is JSONException -> RateErrorKind.PARSE
+
+        else -> RateErrorKind.UNKNOWN
     }
 
     companion object {

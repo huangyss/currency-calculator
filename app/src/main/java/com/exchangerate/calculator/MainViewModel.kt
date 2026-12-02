@@ -10,6 +10,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.exchangerate.calculator.data.HistoryRepository
 import com.exchangerate.calculator.data.HistoryStore
+import com.exchangerate.calculator.data.RateErrorKind
+import com.exchangerate.calculator.data.RateException
 import com.exchangerate.calculator.data.RateFreshness
 import com.exchangerate.calculator.data.RateSeries
 import com.exchangerate.calculator.data.RateSnapshot
@@ -35,7 +37,7 @@ sealed interface RatesUiState {
      */
     data class Success(val snapshot: RateSnapshot, val stale: Boolean = false) : RatesUiState
 
-    data class Error(val message: String) : RatesUiState
+    data class Error(val kind: RateErrorKind) : RatesUiState
 }
 
 /** 换算页输入状态 */
@@ -63,7 +65,7 @@ data class TrendState(
      */
     val loadedKey: TrendKey? = null,
     val stale: Boolean = false,
-    val error: String? = null
+    val error: RateErrorKind? = null
 ) {
     /** 当前选择对应的身份 */
     val key: TrendKey get() = TrendKey(base, quote, range)
@@ -97,6 +99,10 @@ class MainViewModel(
     )
     val converter: StateFlow<ConverterState> = _converter.asStateFlow()
 
+    /** 汇率表自己的基准币种：与换算页的 fromCode 解耦，改基准不再影响换算 */
+    private val _tableBase = MutableStateFlow(savedState.get<String>(KEY_TABLE_BASE) ?: DEFAULT_BASE)
+    val tableBase: StateFlow<String> = _tableBase.asStateFlow()
+
     /** 已有数据时的后台刷新标记（用于顶部进度指示，不打断当前内容） */
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
@@ -105,6 +111,12 @@ class MainViewModel(
 
     /** 刷新序号：取消旧任务时旧任务的收尾不得清掉新任务的刷新标记 */
     private var refreshSeq = 0
+
+    /** 最近一次自动刷新失败的时间；用于离线时避免每次回前台都重试 */
+    private var lastFailedRefreshAt = 0L
+
+    /** 时间源，单元测试可替换 */
+    internal var nowMillis: () -> Long = System::currentTimeMillis
 
     // 走势状态需在 init 之前初始化：init 会立即按换算页币种对拉取一次走势
     private val _trend = MutableStateFlow(
@@ -126,26 +138,31 @@ class MainViewModel(
      * 回到前台时调用：只有跨过了央行发布时刻（或数据日期落后）才重新拉取，
      * 避免每次切回来都打一次网络。
      */
-    fun refreshIfStale() {
+    fun refreshIfStale(now: Long = nowMillis()) {
         val state = _uiState.value
         if (state !is RatesUiState.Success) return
         if (_isRefreshing.value) return
+        // 刚失败过就等冷却结束：离线时每次回前台都重试只会白等超时
+        if (now - lastFailedRefreshAt < AUTO_REFRESH_COOLDOWN_MS) return
         if (!RateFreshness.isFresh(state.snapshot.fetchedAt, state.snapshot.dataDate)) {
-            refresh(force = true)
+            refresh(force = true, silent = true)
         }
     }
 
-    fun refresh(force: Boolean = true) {
+    /**
+     * @param silent 后台自动刷新：不点亮走势遮罩，失败也不在卡片上弹提示
+     */
+    fun refresh(force: Boolean = true, silent: Boolean = false) {
         // 新请求取代旧请求，避免慢的旧响应覆盖新数据
         refreshJob?.cancel()
         val seq = ++refreshSeq
         _isRefreshing.value = true
 
-        // 手动刷新时走势一并更新：已有图形就保留旧图，新数据到位后替换
+        // 刷新时走势一并更新：已有图形就保留旧图，新数据到位后替换
         if (force) {
             val converter = _converter.value
             if (converter.fromCode != converter.toCode && _trend.value.series != null) {
-                loadTrend(converter.fromCode, converter.toCode, force = true)
+                loadTrend(converter.fromCode, converter.toCode, force = true, silent = silent)
             }
         }
 
@@ -156,14 +173,17 @@ class MainViewModel(
             }
             try {
                 val result = ratesStore.getRates(forceRefresh = force)
+                val fellBack = result.source == RateSource.FALLBACK
+                lastFailedRefreshAt = if (fellBack) nowMillis() else 0L
                 _uiState.value = RatesUiState.Success(
                     snapshot = result.snapshot,
-                    stale = result.source == RateSource.FALLBACK
+                    stale = fellBack
                 )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.value = RatesUiState.Error(e.message ?: "获取汇率失败")
+                lastFailedRefreshAt = nowMillis()
+                _uiState.value = RatesUiState.Error(e.toRateErrorKind())
             } finally {
                 if (seq == refreshSeq) {
                     _isRefreshing.value = false
@@ -198,6 +218,12 @@ class MainViewModel(
         savedState[KEY_FROM] = current.fromCode
         savedState[KEY_TO] = current.toCode
         syncTrendWithConverter()
+    }
+
+    /** 汇率表切换基准：只改表格自己的状态，不影响换算页与走势 */
+    fun onTableBaseChange(code: String) {
+        _tableBase.value = code
+        savedState[KEY_TABLE_BASE] = code
     }
 
     // ---------------- 汇率走势（嵌入换算页） ----------------
@@ -255,7 +281,8 @@ class MainViewModel(
     private fun loadTrend(
         base: String,
         quote: String,
-        force: Boolean
+        force: Boolean,
+        silent: Boolean = false
     ) {
         trendJob?.cancel()
         val seq = ++trendSeq
@@ -264,8 +291,9 @@ class MainViewModel(
             it.copy(
                 base = base,
                 quote = quote,
-                loading = true,
-                error = null
+                // 静默刷新不动加载态：界面不会盖遮罩
+                loading = if (silent) it.loading else true,
+                error = if (silent) it.error else null
             )
         }
 
@@ -278,7 +306,8 @@ class MainViewModel(
                             series = result.series,
                             loadedKey = TrendKey(base, quote, range),
                             stale = result.source == RateSource.FALLBACK,
-                            loading = false
+                            loading = false,
+                            error = null
                         )
                     }
                 }
@@ -288,22 +317,33 @@ class MainViewModel(
                 if (seq == trendSeq) {
                     // 失败时不清图：同区间刷新继续显示原曲线，换区间失败则由界面判定为过期、改报错
                     _trend.update {
-                        it.copy(loading = false, error = e.message ?: "获取历史汇率失败")
+                        it.copy(
+                            loading = false,
+                            // 后台静默刷新失败不打扰用户，保留原数据与已有提示
+                            error = if (silent) it.error else e.toRateErrorKind()
+                        )
                     }
                 }
             }
         }
     }
 
+    private fun Throwable.toRateErrorKind(): RateErrorKind =
+        (this as? RateException)?.kind ?: RateErrorKind.UNKNOWN
+
     companion object {
         const val DEFAULT_AMOUNT = "100"
         const val DEFAULT_BASE = "USD"
         const val DEFAULT_QUOTE = "CNY"
 
+        /** 自动刷新失败后的冷却时长：离线时避免每次回前台都重试 */
+        internal const val AUTO_REFRESH_COOLDOWN_MS = 15 * 60 * 1000L
+
         internal const val KEY_AMOUNT = "amount"
         internal const val KEY_FROM = "from"
         internal const val KEY_TO = "to"
         internal const val KEY_RANGE = "range"
+        internal const val KEY_TABLE_BASE = "table_base"
 
         /** 供 Compose 使用：把 Application 数据源与 SavedStateHandle 注入 ViewModel */
         fun factory(context: Context): ViewModelProvider.Factory = viewModelFactory {

@@ -3,6 +3,7 @@ package com.exchangerate.calculator
 import androidx.lifecycle.SavedStateHandle
 import com.exchangerate.calculator.data.HistoryResult
 import com.exchangerate.calculator.data.HistoryStore
+import com.exchangerate.calculator.data.RateErrorKind
 import com.exchangerate.calculator.data.RatePoint
 import com.exchangerate.calculator.data.RateResult
 import com.exchangerate.calculator.data.RateSeries
@@ -100,6 +101,61 @@ class MainViewModelTest {
         val rates = FakeRatesStore { throw IllegalStateException("网络不可用") }
         val vm = viewModel(rates)
         assertTrue(vm.uiState.value is RatesUiState.Error)
+        assertEquals(
+            RateErrorKind.UNKNOWN,
+            (vm.uiState.value as RatesUiState.Error).kind
+        )
+    }
+
+    @Test
+    fun `汇率表基准与换算源币种解耦`() {
+        val history = FakeHistoryStore()
+        val vm = viewModel(history = history)
+        val before = history.calls.size
+
+        vm.onTableBaseChange("EUR")
+
+        assertEquals("EUR", vm.tableBase.value)
+        assertEquals("USD", vm.converter.value.fromCode)
+        assertEquals(before, history.calls.size)
+    }
+
+    @Test
+    fun `回前台的后台刷新失败时不污染走势状态`() {
+        var failHistory = false
+        val history = FakeHistoryStore { b, q, _ ->
+            if (failHistory) throw IllegalStateException("offline")
+            HistoryResult(seriesOf(b, q), RateSource.NETWORK)
+        }
+        val vm = viewModel(history = history)
+        val old = vm.trend.value.series
+        assertNotNull(old)
+
+        failHistory = true
+        vm.refreshIfStale()
+
+        val trend = vm.trend.value
+        assertSame(old, trend.series)
+        assertNull(trend.error)      // 静默失败不弹提示
+        assertFalse(trend.loading)   // 不点亮遮罩
+    }
+
+    @Test
+    fun `自动刷新失败后冷却期内不重复请求`() {
+        val rates = FakeRatesStore { RateResult(snapshot, RateSource.FALLBACK) }
+        val vm = viewModel(rates)
+        val callsAfterInit = rates.calls
+
+        // 初始化拿到兜底缓存，已记录一次失败：立即回前台不应再请求
+        vm.refreshIfStale()
+        assertEquals(callsAfterInit, rates.calls)
+
+        // 越过 15 分钟冷却后才允许重试
+        vm.nowMillis = {
+            System.currentTimeMillis() + MainViewModel.AUTO_REFRESH_COOLDOWN_MS + 1_000
+        }
+        vm.refreshIfStale()
+        assertEquals(callsAfterInit + 1, rates.calls)
     }
 
     @Test
