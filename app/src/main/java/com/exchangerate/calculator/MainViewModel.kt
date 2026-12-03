@@ -139,13 +139,20 @@ class MainViewModel(
      * 避免每次切回来都打一次网络。
      */
     fun refreshIfStale(now: Long = nowMillis()) {
-        val state = _uiState.value
-        if (state !is RatesUiState.Success) return
         if (_isRefreshing.value) return
         // 刚失败过就等冷却结束：离线时每次回前台都重试只会白等超时
         if (now - lastFailedRefreshAt < AUTO_REFRESH_COOLDOWN_MS) return
-        if (!RateFreshness.isFresh(state.snapshot.fetchedAt, state.snapshot.dataDate)) {
-            refresh(force = true, silent = true)
+        when (val state = _uiState.value) {
+            is RatesUiState.Success ->
+                if (!RateFreshness.isFresh(state.snapshot.fetchedAt, state.snapshot.dataDate)) {
+                    refresh(force = true, silent = true)
+                }
+
+            // 首次启动就没网且无缓存兜底时会停在错误卡：恢复网络后要能自己重试，
+            // 否则用户只能手动点一次重试才能继续用
+            is RatesUiState.Error -> refresh(force = true, silent = true)
+
+            RatesUiState.Loading -> Unit
         }
     }
 
@@ -167,8 +174,9 @@ class MainViewModel(
         }
 
         refreshJob = viewModelScope.launch {
-            // 已有数据时保留旧数据直到新数据到达（避免闪屏），否则先显示加载态
-            if (_uiState.value !is RatesUiState.Success) {
+            // 已有数据时保留旧数据直到新数据到达（避免闪屏），否则先显示加载态。
+            // 静默刷新不动现有界面：错误卡不换成骨架，用户只是切了个后台，不该看到闪动
+            if (!silent && _uiState.value !is RatesUiState.Success) {
                 _uiState.value = RatesUiState.Loading
             }
             try {

@@ -159,6 +159,48 @@ class MainViewModelTest {
     }
 
     @Test
+    fun `无缓存启动失败后，回前台冷却结束会重试并恢复`() {
+        var failing = true
+        val rates = FakeRatesStore {
+            if (failing) throw IllegalStateException("offline")
+            RateResult(snapshot, RateSource.NETWORK)
+        }
+        val vm = viewModel(rates)
+        assertTrue(vm.uiState.value is RatesUiState.Error)
+        val callsAfterInit = rates.calls
+
+        // 冷却期内回前台：不重试，仍停在错误卡
+        vm.refreshIfStale()
+        assertEquals(callsAfterInit, rates.calls)
+        assertTrue(vm.uiState.value is RatesUiState.Error)
+
+        // 网络恢复且冷却结束：无需手动点重试即可自己恢复
+        failing = false
+        vm.nowMillis = {
+            System.currentTimeMillis() + MainViewModel.AUTO_REFRESH_COOLDOWN_MS + 1_000
+        }
+        vm.refreshIfStale()
+
+        assertEquals(callsAfterInit + 1, rates.calls)
+        assertTrue(vm.uiState.value is RatesUiState.Success)
+    }
+
+    @Test
+    fun `错误态静默重试失败时仍停在错误卡`() {
+        val rates = FakeRatesStore { throw IllegalStateException("offline") }
+        val vm = viewModel(rates)
+        val callsAfterInit = rates.calls
+
+        vm.nowMillis = {
+            System.currentTimeMillis() + MainViewModel.AUTO_REFRESH_COOLDOWN_MS + 1_000
+        }
+        vm.refreshIfStale()
+
+        assertEquals(callsAfterInit + 1, rates.calls)
+        assertTrue(vm.uiState.value is RatesUiState.Error)
+    }
+
+    @Test
     fun `换成同一币种时清空走势且不再请求`() {
         val history = FakeHistoryStore()
         val vm = viewModel(history = history)

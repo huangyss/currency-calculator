@@ -159,8 +159,13 @@ class RatesApi(
             val rates = HashMap<String, Double>(ratesJson.length() + 1)
             rates[base] = 1.0
             for (key in ratesJson.keys()) {
-                rates[key] = ratesJson.getDouble(key)
+                // 单个币种为 null 或非数值时跳过：一个坏值不该让其余 29 个币种一起作废
+                val value = ratesJson.optDouble(key, Double.NaN)
+                if (!value.isFinite() || value <= 0.0) continue
+                rates[key] = value
             }
+            // 只剩基准自身等于没有任何可用汇率：按解析失败处理，避免界面展示一张空表
+            if (rates.size < 2) throw RateException(RateErrorKind.PARSE, "no valid rates in response")
             return RateSnapshot(base, date, rates, fetchedAt)
         }
     }

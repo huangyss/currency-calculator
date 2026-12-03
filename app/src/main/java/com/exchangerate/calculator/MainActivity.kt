@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -143,30 +146,51 @@ fun MainApp(
         }
     ) { innerPadding ->
         when (widthClass) {
-            // ---------- 手机竖屏：顶部 Tab + 单栏 ----------
-            WindowWidthClass.COMPACT -> Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                PrimaryTabRow(selectedTabIndex = selectedTab) {
-                    val labels = listOf(
-                        R.string.tab_convert,
-                        R.string.tab_rates
-                    )
-                    labels.forEachIndexed { index, labelRes ->
-                        Tab(
-                            selected = selectedTab == index,
-                            onClick = { selectedTab = index },
-                            text = { Text(stringResource(labelRes)) }
-                        )
+            // ---------- 手机竖屏：顶部 Tab + 左右横滑 ----------
+            WindowWidthClass.COMPACT -> {
+                val pagerState = rememberPagerState(initialPage = selectedTab, pageCount = { 2 })
+
+                // 手指翻页后同步标签
+                LaunchedEffect(pagerState.currentPage) {
+                    selectedTab = pagerState.currentPage
+                }
+                // 点标签，或从汇率表点选币种跳回换算页时，页面跟着走
+                LaunchedEffect(selectedTab) {
+                    if (pagerState.currentPage != selectedTab) {
+                        pagerState.animateScrollToPage(selectedTab)
                     }
                 }
-                HorizontalDivider(thickness = 0.5.dp)
 
-                when (selectedTab) {
-                    0 -> converterScreen(Modifier.fillMaxSize())
-                    else -> ratesScreen(Modifier.fillMaxSize())
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                ) {
+                    PrimaryTabRow(selectedTabIndex = selectedTab) {
+                        val labels = listOf(
+                            R.string.tab_convert,
+                            R.string.tab_rates
+                        )
+                        labels.forEachIndexed { index, labelRes ->
+                            Tab(
+                                selected = selectedTab == index,
+                                onClick = { selectedTab = index },
+                                text = { Text(stringResource(labelRes)) }
+                            )
+                        }
+                    }
+                    HorizontalDivider(thickness = 0.5.dp)
+
+                    HorizontalPager(
+                        state = pagerState,
+                        // 在 Column 里必须用 weight：fillMaxSize 会按父约束算高度，导致下沿被裁
+                        modifier = Modifier.weight(1f)
+                    ) { page ->
+                        when (page) {
+                            0 -> converterScreen(Modifier.fillMaxSize())
+                            else -> ratesScreen(Modifier.fillMaxSize())
+                        }
+                    }
                 }
             }
 
