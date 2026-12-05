@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 系统深色模式下的窗口底色：Activity 启动时的预览窗口也用它，避免闪白 -->
     <style name="Theme.CurrencyCalc" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#FF101413</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

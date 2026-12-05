@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -43,7 +45,9 @@ fun RatesTableScreen(
     onBaseChange: (String) -> Unit,
     onPickTarget: (String) -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** 由调用方持有，便于标题栏「点击回到顶部」控制滚动位置 */
+    listState: LazyListState = rememberLazyListState()
 ) {
     val baseCurrency = CurrencyCatalog.find(baseCode)
 
@@ -128,6 +132,7 @@ fun RatesTableScreen(
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
+                    state = listState,
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
                     items(currencies, key = { it.code }) { currency ->

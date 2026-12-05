@@ -4,20 +4,35 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -30,48 +45,105 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.exchangerate.calculator.data.AppSettings
+import com.exchangerate.calculator.data.SettingsStore
+import com.exchangerate.calculator.data.ThemeMode
+import com.exchangerate.calculator.data.TrendRange
 import com.exchangerate.calculator.ui.ConverterScreen
 import com.exchangerate.calculator.ui.RatesTableScreen
 import com.exchangerate.calculator.ui.WindowWidthClass
 import com.exchangerate.calculator.ui.currentWindowWidthClass
 import com.exchangerate.calculator.ui.theme.CurrencyCalcTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+
+    private val viewModel: MainViewModel by viewModels {
+        MainViewModel.factory(applicationContext)
+    }
+
+    private lateinit var settingsStore: SettingsStore
+    private var lastSettings: AppSettings? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        settingsStore = SettingsStore.get(applicationContext)
+        lastSettings = settingsStore.settings.value
+
         setContent {
-            CurrencyCalcTheme {
-                MainApp()
+            val settings by settingsStore.settings.collectAsStateWithLifecycle()
+            val darkTheme = when (settings.themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
             }
+
+            CurrencyCalcTheme(
+                darkTheme = darkTheme,
+                dynamicColor = settings.dynamicColor
+            ) {
+                MainApp(
+                    viewModel = viewModel,
+                    onOpenSettings = {
+                        startActivity(PageActivity.newIntent(this, PageKind.SETTINGS))
+                    }
+                )
+            }
+        }
+    }
+
+    /**
+     * 设置页是独立 Activity，改完默认值返回主界面时在这里同步。
+     * 只应用真正变化过的项——否则用户在主界面手动选的币种会被设置里的默认值覆盖。
+     */
+    override fun onResume() {
+        super.onResume()
+        val current = settingsStore.settings.value
+        val previous = lastSettings ?: return
+        lastSettings = current
+        // 跟随换算页：默认值以当前会话为准，把币种对写回设置
+        if (current.followConverterPair) {
+            viewModel.syncDefaultPairFromConverter()
+            return
+        }
+        if (previous.defaultBase != current.defaultBase ||
+            previous.defaultQuote != current.defaultQuote
+        ) {
+            viewModel.applyDefaultPair(current.defaultBase, current.defaultQuote)
+        }
+        if (previous.defaultRange != current.defaultRange) {
+            viewModel.applyDefaultRange(current.defaultRange)
+        }
+        if (previous.defaultTableBase != current.defaultTableBase) {
+            viewModel.applyDefaultTableBase(current.defaultTableBase)
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainApp(
-    viewModel: MainViewModel = viewModel(
-        factory = MainViewModel.factory(LocalContext.current)
-    )
+    viewModel: MainViewModel,
+    onOpenSettings: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val converter by viewModel.converter.collectAsStateWithLifecycle()
@@ -85,9 +157,70 @@ fun MainApp(
         viewModel.refreshIfStale()
     }
 
-    val widthClass = currentWindowWidthClass()
+    MainScaffold(
+        widthClass = currentWindowWidthClass(),
+        selectedTab = selectedTab,
+        onSelectTab = { selectedTab = it },
+        uiState = uiState,
+        converter = converter,
+        isRefreshing = isRefreshing,
+        trend = trend,
+        tableBase = tableBase,
+        onRefresh = { viewModel.refresh(force = true) },
+        onOpenSettings = onOpenSettings,
+        onAmountChange = viewModel::onAmountChange,
+        onFromChange = viewModel::onFromChange,
+        onToChange = viewModel::onToChange,
+        onSwap = viewModel::swap,
+        onTableBaseChange = viewModel::onTableBaseChange,
+        onPickTarget = { code ->
+            viewModel.onToChange(code)
+            selectedTab = 0
+        },
+        onTrendRangeChange = viewModel::onTrendRangeChange,
+        onRetryTrend = viewModel::reloadTrend
+    )
+}
 
-    val refresh: () -> Unit = { viewModel.refresh(force = true) }
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MainScaffold(
+    widthClass: WindowWidthClass,
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
+    uiState: RatesUiState,
+    converter: ConverterState,
+    isRefreshing: Boolean,
+    trend: TrendState,
+    tableBase: String,
+    onRefresh: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onAmountChange: (String) -> Unit,
+    onFromChange: (String) -> Unit,
+    onToChange: (String) -> Unit,
+    onSwap: () -> Unit,
+    onTableBaseChange: (String) -> Unit,
+    onPickTarget: (String) -> Unit,
+    onTrendRangeChange: (TrendRange) -> Unit,
+    onRetryTrend: () -> Unit
+) {
+    // 点标题栏回到顶部。安卓的状态栏是 SystemUI 的独立窗口，那条区域里的触摸
+    // 不会分发给应用（iOS 的 scrollsToTop 在 Android 没有对应实现），
+    // 所以把入口放在紧贴状态栏的标题栏上，按钮以外的区域都可点。
+    val converterScroll = rememberScrollState()
+    val tableListState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val scrollToTop: () -> Unit = {
+        when {
+            // 双栏各自独立滚动，两栏一起回顶
+            widthClass == WindowWidthClass.EXPANDED -> {
+                scope.launch { converterScroll.animateScrollTo(0) }
+                scope.launch { tableListState.animateScrollToItem(0) }
+            }
+            selectedTab == 1 -> scope.launch { tableListState.animateScrollToItem(0) }
+            else -> scope.launch { converterScroll.animateScrollTo(0) }
+        }
+    }
 
     // 换算页及其底部的走势卡
     val converterScreen: @Composable (Modifier) -> Unit = { m ->
@@ -95,54 +228,70 @@ fun MainApp(
             converter = converter,
             ratesState = uiState,
             trend = trend,
-            onAmountChange = viewModel::onAmountChange,
-            onFromChange = viewModel::onFromChange,
-            onToChange = viewModel::onToChange,
-            onSwap = viewModel::swap,
-            onRetry = refresh,
-            onTrendRangeChange = viewModel::onTrendRangeChange,
-            onRetryTrend = viewModel::reloadTrend,
-            modifier = m
+            onAmountChange = onAmountChange,
+            onFromChange = onFromChange,
+            onToChange = onToChange,
+            onSwap = onSwap,
+            onRetry = onRefresh,
+            onTrendRangeChange = onTrendRangeChange,
+            onRetryTrend = onRetryTrend,
+            modifier = m,
+            scrollState = converterScroll
         )
     }
     val ratesScreen: @Composable (Modifier) -> Unit = { m ->
         RatesTableScreen(
             ratesState = uiState,
             baseCode = tableBase,
-            onBaseChange = viewModel::onTableBaseChange,
-            onPickTarget = { code ->
-                viewModel.onToChange(code)
-                selectedTab = 0
-            },
-            onRetry = refresh,
-            modifier = m
+            onBaseChange = onTableBaseChange,
+            onPickTarget = onPickTarget,
+            onRetry = onRefresh,
+            modifier = m,
+            listState = tableListState
         )
+    }
+
+    val actions: @Composable RowScope.() -> Unit = {
+        // 已有数据时的后台刷新：给一个轻量进度提示，不清空当前内容
+        if (isRefreshing && uiState is RatesUiState.Success) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        IconButton(onClick = onRefresh, enabled = !isRefreshing) {
+            Icon(
+                painter = painterResource(R.drawable.ic_refresh),
+                contentDescription = stringResource(R.string.action_refresh)
+            )
+        }
+        IconButton(onClick = onOpenSettings) {
+            Icon(
+                painter = painterResource(R.drawable.ic_settings),
+                contentDescription = stringResource(R.string.action_settings)
+            )
+        }
     }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                actions = {
-                    // 已有数据时的后台刷新：给一个轻量进度提示，不清空当前内容
-                    if (isRefreshing && uiState is RatesUiState.Success) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    IconButton(onClick = refresh, enabled = !isRefreshing) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_refresh),
-                            contentDescription = stringResource(R.string.action_refresh)
-                        )
-                    }
-                },
-                scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-            )
+            if (widthClass == WindowWidthClass.COMPACT) {
+                MainTopBar(
+                    title = stringResource(R.string.app_name),
+                    onTitleClick = scrollToTop,
+                    actions = actions
+                )
+            } else {
+                // 横屏/平板改用 48dp 紧凑标题栏：原来 64dp 的栏在横屏里占掉太多垂直空间
+                CompactTopBar(
+                    title = stringResource(R.string.app_name),
+                    onTitleClick = scrollToTop,
+                    actions = actions
+                )
+            }
         }
     ) { innerPadding ->
         when (widthClass) {
@@ -152,7 +301,7 @@ fun MainApp(
 
                 // 手指翻页后同步标签
                 LaunchedEffect(pagerState.currentPage) {
-                    selectedTab = pagerState.currentPage
+                    onSelectTab(pagerState.currentPage)
                 }
                 // 点标签，或从汇率表点选币种跳回换算页时，页面跟着走
                 LaunchedEffect(selectedTab) {
@@ -174,7 +323,7 @@ fun MainApp(
                         labels.forEachIndexed { index, labelRes ->
                             Tab(
                                 selected = selectedTab == index,
-                                onClick = { selectedTab = index },
+                                onClick = { onSelectTab(index) },
                                 text = { Text(stringResource(labelRes)) }
                             )
                         }
@@ -203,7 +352,7 @@ fun MainApp(
                 NavigationRail {
                     NavigationRailItem(
                         selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
+                        onClick = { onSelectTab(0) },
                         icon = {
                             Icon(
                                 painter = painterResource(R.drawable.ic_swap),
@@ -214,7 +363,7 @@ fun MainApp(
                     )
                     NavigationRailItem(
                         selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
+                        onClick = { onSelectTab(1) },
                         icon = {
                             Icon(
                                 painter = painterResource(R.drawable.ic_list),
@@ -261,5 +410,98 @@ fun MainApp(
                 ratesScreen(Modifier.fillMaxSize())
             }
         }
+    }
+}
+
+/**
+ * 主界面标题栏（64dp）：标题居中，右侧动作区。
+ *
+ * 标题层铺满整行、动作区叠在上面。这样按钮以外的地方（包括标题两侧的空白）
+ * 都能点击回到顶部，按钮自身的点击不受影响。
+ */
+@Composable
+private fun MainTopBar(
+    title: String,
+    onTitleClick: () -> Unit,
+    actions: @Composable RowScope.() -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+            .height(64.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    // 不显示水波纹：整行泛起的涟漪太抢眼，滚动动画本身就是反馈
+                    indication = null,
+                    onClick = onTitleClick
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = title, style = MaterialTheme.typography.titleLarge)
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 16.dp, end = 4.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+            content = actions
+        )
+    }
+}
+
+/**
+ * 紧凑标题栏：48dp 内容高度 + 状态栏/刘海安全区。
+ *
+ * 用 insets padding 而不是写死总高：隐藏状态栏时 inset 归零，标题栏自然贴顶；
+ * 分屏等系统强制显示状态栏的场景下又会自动让开，不会压到系统图标上。
+ */
+@Composable
+private fun CompactTopBar(
+    title: String,
+    onTitleClick: () -> Unit,
+    actions: @Composable RowScope.() -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onTitleClick
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            actions()
+        }
+        HorizontalDivider(thickness = 0.5.dp)
     }
 }

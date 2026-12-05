@@ -1,6 +1,7 @@
 package com.exchangerate.calculator.ui
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,7 +69,9 @@ fun ConverterScreen(
     onRetry: () -> Unit,
     onTrendRangeChange: (TrendRange) -> Unit,
     onRetryTrend: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** 由调用方持有，便于标题栏「点击回到顶部」控制滚动位置 */
+    scrollState: ScrollState = rememberScrollState()
 ) {
     val fromCurrency = CurrencyCatalog.find(converter.fromCode)
     val toCurrency = CurrencyCatalog.find(converter.toCode)
@@ -76,7 +79,7 @@ fun ConverterScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .imePadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)

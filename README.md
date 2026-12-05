@@ -18,19 +18,23 @@
 |:---:|:---:|
 | ![汇率表](docs/screenshots/phone-rates.png) | ![深色模式](docs/screenshots/phone-dark.png) |
 
+| 设置 | 关于 |
+|:---:|:---:|
+| ![设置](docs/screenshots/phone-settings.png) | ![关于](docs/screenshots/phone-about.png) |
+
 | 平板 · 双栏 | 平板 · 走势 |
 |:---:|:---:|
 | ![平板双栏](docs/screenshots/tablet-twopane.png) | ![平板走势](docs/screenshots/tablet-trend.png) |
 
 ## 下载安装
 
-在 [Releases 页面](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新 APK（当前 v1.3.8），手机上打开即可安装，要求 **Android 9 及以上**。
+在 [Releases 页面](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新 APK（当前 v1.4.0），手机上打开即可安装，要求 **Android 9 及以上**。
 
 > [!WARNING]
 > **安装包使用 Android 调试签名，仅供体验，不可用于正式分发。**
 > 调试密钥由构建机器自动生成，换机器或重装 SDK 后就会变化，届时新包无法覆盖旧包，只能卸载重装（本地数据会丢失）；应用商店与企业 MDM 也会拒收。需要正式分发，请自行生成 release keystore 后构建。
 
-Release 构建已开启 R8 混淆与资源压缩（APK 约 2.6 MB），混淆产物附 `mapping.txt` 用于还原堆栈。
+Release 构建已开启 R8 混淆与资源压缩（APK 约 2.7 MB），混淆产物附 `mapping.txt` 用于还原堆栈。
 
 ## 功能
 
@@ -45,6 +49,11 @@ Release 构建已开启 R8 混淆与资源压缩（APK 约 2.6 MB），混淆产
 | 离线可用 | 缓存汇率，断网时回退最近一次数据并明确标注「离线缓存」 |
 | 刷新不闪屏 | 汇率与走势都保留旧内容，新数据到位后整体替换；切换走势区间时旧图淡化并盖一层遮罩，卡片高度不跳 |
 | 左右横滑 | 手机竖屏下，换算页与汇率表之间可直接滑动切换，标签跟随手指；横屏与平板双栏布局不参与滑动 |
+| 设置 | 深色模式（跟随系统 / 浅色 / 深色）、动态取色（Android 12+）、默认币种对、默认走势区间、汇率表基准，修改立即生效 |
+| 跟随换算页 | 开启后换算页每次切换币种都记为默认对，下次启动沿用；关闭后默认值停在最后一次使用的那一对 |
+| 关于与许可 | 应用图标居中、版本号、项目主页与数据来源；按组件列出 8 项开源依赖，可查看 MIT / Apache 2.0 全文 |
+| 系统转场 | 设置及其子页面由独立 Activity 承载，进出动画使用系统转场，与系统设置一致 |
+| 点标题栏回顶 | 主界面与各二级页都可点标题栏回到顶部，平板双栏布局两栏一起回顶 |
 | 大额不溢出 | 结果数字按可用宽度在 36sp–18sp 间自动缩放，始终单行完整显示 |
 | Material Design 3 | 支持动态取色（Android 12+）、深色模式、大字号跟随系统 |
 
@@ -78,6 +87,7 @@ Release 构建已开启 R8 混淆与资源压缩（APK 约 2.6 MB），混淆产
 ```
 app/src/main/java/com/exchangerate/calculator/
 ├── MainActivity.kt              # 入口 + 三档自适应布局（Tab / NavRail / 双栏）
+├── PageActivity.kt              # 二级页宿主（设置 / 默认币种对 / 汇率表基准 / 关于 / 许可）
 ├── MainViewModel.kt             # 换算输入与汇率加载状态（刷新去重、来源标记）
 ├── data/
 │   ├── Currency.kt              # 币种目录（代码 / 中文名 / 符号 / 小数位）
@@ -86,6 +96,9 @@ app/src/main/java/com/exchangerate/calculator/
 │   ├── RateHistory.kt           # 走势序列：时间序列解析、极值与涨跌统计
 │   ├── HistoryRepository.kt     # 走势缓存（按币种对 + 区间）
 │   ├── RatesRepository.kt       # 网络 + SharedPreferences 缓存，返回数据来源
+│   ├── Settings.kt              # 设置项模型（主题 / 动态取色 / 默认币种对与区间）
+│   ├── SettingsStore.kt         # 设置持久化，StateFlow 推送给界面
+│   ├── Licenses.kt              # 开源组件清单与许可全文索引
 │   └── Stores.kt                # 数据源接口，便于 ViewModel 单测注入假实现
 └── ui/
     ├── theme/                   # Material 3 主题（配色 / 字体）
@@ -94,11 +107,12 @@ app/src/main/java/com/exchangerate/calculator/
     ├── WindowWidthClass.kt      # 窗口宽度分级（compact / medium / expanded）
     ├── ConverterScreen.kt       # 换算页（结果 + 内嵌走势卡）
     ├── RatesTableScreen.kt      # 汇率表页
+    ├── SettingsScreen.kt        # 设置主页与二级页（默认币种对 / 汇率表基准 / 关于 / 许可）
     ├── TrendSection.kt          # 走势卡：区间切换、折线图与统计（嵌入换算页）
     ├── AmountInput.kt           # 金额输入过滤（纯函数，可单测）
     └── FormatUtils.kt           # 数字格式化
 
-app/src/test/java/...            # 单元测试（7 个测试类，82 个用例）
+app/src/test/java/...            # 单元测试（7 个测试类，90 个用例）
 ```
 
 ## 构建
@@ -137,7 +151,7 @@ app/src/test/java/...            # 单元测试（7 个测试类，82 个用例�
 # 报告：app/build/reports/tests/testDebugUnitTest/index.html
 ```
 
-全部为纯 JVM 测试，不依赖设备或模拟器（7 个测试类、82 个用例）：
+全部为纯 JVM 测试，不依赖设备或模拟器（7 个测试类、90 个用例）：
 
 | 测试类 | 覆盖点 |
 |--------|--------|
@@ -147,7 +161,7 @@ app/src/test/java/...            # 单元测试（7 个测试类，82 个用例�
 | `FormatUtilsTest` | 千分位、零小数币种（JPY / KRW）、非有限值降级为「—」 |
 | `AmountInputTest` | 字符过滤、仅保留一个小数点、前导小数点不补 0、前导零规范化、长度上限、全角数字、逗号作小数点 / 千分位 |
 | `RateHistoryTest` | 序列解析与排序、缺币种与非法日期跳过、极值并列取舍、变动率边界、30 天 / 1 年 / 5 年区间起始日（含闰年） |
-| `MainViewModelTest` | 初始化加载、同币种短路、切币种 / 区间联动、切区间不清空旧图、刷新失败保留旧序列、失败后 15 分钟冷却、无缓存时错误态自愈、后台静默刷新、汇率表基准独立、输入规范化、状态恢复 |
+| `MainViewModelTest` | 初始化加载、同币种短路、切币种 / 区间联动、切区间不清空旧图、刷新失败保留旧序列、失败后 15 分钟冷却、无缓存时错误态自愈、后台静默刷新、汇率表基准独立、输入规范化、状态恢复、跟随开关回写默认对、关闭后保留、默认值同步短路 |
 
 `main` 分支的每次推送与 PR 都会触发 [GitHub Actions](.github/workflows/android.yml)：安装 Android 37.2 SDK → 跑单元测试 → 全量 Android Lint → 构建 debug 与 release（含 R8）→ 上传 APK 与 `mapping.txt`。测试、Lint 或混淆失败则构建失败。
 

@@ -41,4 +41,40 @@
     <string name="desc_trend_chart">%1$s 兑 %2$s，%3$s区间走势，最新 %4$s，区间变动 %5$s</string>
     <string name="msg_trend_source">数据来源：欧洲央行参考汇率 · 周末与节假日无报价</string>
     <string name="action_retry">重试</string>
+    <string name="action_settings">设置</string>
+    <string name="action_back">返回</string>
+
+    <!-- 设置 -->
+    <string name="settings_title">设置</string>
+    <string name="settings_section_appearance">外观</string>
+    <string name="settings_section_defaults">默认值</string>
+    <string name="settings_theme">深色模式</string>
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_dynamic_color">动态取色</string>
+    <string name="settings_dynamic_color_desc">跟随壁纸配色，仅 Android 12 及以上生效</string>
+    <string name="settings_dynamic_color_unsupported">当前系统版本不支持</string>
+    <string name="settings_default_pair">默认币种对</string>
+    <string name="settings_follow_pair">跟随换算页</string>
+    <string name="settings_follow_pair_desc">换算页换币种时自动记为默认，重启后沿用</string>
+    <string name="settings_default_range">默认走势区间</string>
+    <string name="settings_default_table_base">汇率表基准</string>
+    <string name="settings_pair_title">默认币种对</string>
+    <string name="settings_pair_hint">打开应用时的换算币种，修改后立即生效</string>
+    <string name="settings_table_base_title">汇率表基准</string>
+    <string name="settings_table_base_hint">汇率表页默认以该币种为基准，不影响换算页</string>
+    <string name="settings_about">关于</string>
+
+    <!-- 关于 -->
+    <string name="about_title">关于</string>
+    <string name="about_tagline">轻量的汇率换算与走势工具</string>
+    <string name="about_version">版本 %1$s</string>
+    <string name="about_github">项目主页</string>
+    <string name="about_license">开源许可</string>
+    <string name="about_license_desc">MIT License</string>
+    <string name="settings_license_title">开源许可</string>
+    <string name="settings_license_intro">本应用以 MIT License 开源。下面是使用到的开源组件及其许可，点击任一项查看全文。</string>
+    <string name="about_data_source">数据来源</string>
+    <string name="about_data_source_body">汇率来自欧洲央行（ECB）每个工作日发布的参考汇率，通过 Frankfurter 开放接口获取，仅供参考，不构成任何交易依据。</string>
 </resources>

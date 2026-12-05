@@ -18,6 +18,8 @@ import com.exchangerate.calculator.data.RateSnapshot
 import com.exchangerate.calculator.data.RateSource
 import com.exchangerate.calculator.data.RatesRepository
 import com.exchangerate.calculator.data.RatesStore
+import com.exchangerate.calculator.data.SettingsSource
+import com.exchangerate.calculator.data.SettingsStore
 import com.exchangerate.calculator.data.TrendRange
 import com.exchangerate.calculator.ui.AmountInput
 import kotlinx.coroutines.CancellationException
@@ -84,8 +86,12 @@ data class TrendState(
 class MainViewModel(
     private val ratesStore: RatesStore,
     private val historyStore: HistoryStore,
-    private val savedState: SavedStateHandle
+    private val savedState: SavedStateHandle,
+    private val settings: SettingsSource
 ) : ViewModel() {
+
+    /** 启动时的用户默认值；设置页改动后由界面调用 applyDefault* 同步到当前会话 */
+    private val defaults = settings.settings.value
 
     private val _uiState = MutableStateFlow<RatesUiState>(RatesUiState.Loading)
     val uiState: StateFlow<RatesUiState> = _uiState.asStateFlow()
@@ -93,14 +99,16 @@ class MainViewModel(
     private val _converter = MutableStateFlow(
         ConverterState(
             amountInput = savedState.get<String>(KEY_AMOUNT) ?: DEFAULT_AMOUNT,
-            fromCode = savedState.get<String>(KEY_FROM) ?: DEFAULT_BASE,
-            toCode = savedState.get<String>(KEY_TO) ?: DEFAULT_QUOTE
+            fromCode = savedState.get<String>(KEY_FROM) ?: defaults.defaultBase,
+            toCode = savedState.get<String>(KEY_TO) ?: defaults.defaultQuote
         )
     )
     val converter: StateFlow<ConverterState> = _converter.asStateFlow()
 
     /** 汇率表自己的基准币种：与换算页的 fromCode 解耦，改基准不再影响换算 */
-    private val _tableBase = MutableStateFlow(savedState.get<String>(KEY_TABLE_BASE) ?: DEFAULT_BASE)
+    private val _tableBase = MutableStateFlow(
+        savedState.get<String>(KEY_TABLE_BASE) ?: defaults.defaultTableBase
+    )
     val tableBase: StateFlow<String> = _tableBase.asStateFlow()
 
     /** 已有数据时的后台刷新标记（用于顶部进度指示，不打断当前内容） */
@@ -120,7 +128,7 @@ class MainViewModel(
 
     // 走势状态需在 init 之前初始化：init 会立即按换算页币种对拉取一次走势
     private val _trend = MutableStateFlow(
-        TrendState(range = savedState.get<String>(KEY_RANGE).toTrendRange())
+        TrendState(range = savedState.get<String>(KEY_RANGE).toTrendRange() ?: defaults.defaultRange)
     )
     val trend: StateFlow<TrendState> = _trend.asStateFlow()
 
@@ -211,12 +219,14 @@ class MainViewModel(
         _converter.update { it.copy(fromCode = code) }
         savedState[KEY_FROM] = code
         syncTrendWithConverter()
+        persistPairIfFollowing()
     }
 
     fun onToChange(code: String) {
         _converter.update { it.copy(toCode = code) }
         savedState[KEY_TO] = code
         syncTrendWithConverter()
+        persistPairIfFollowing()
     }
 
     /** 互换源币种与目标币种，走势随之切换 */
@@ -226,6 +236,23 @@ class MainViewModel(
         savedState[KEY_FROM] = current.fromCode
         savedState[KEY_TO] = current.toCode
         syncTrendWithConverter()
+        persistPairIfFollowing()
+    }
+
+    /**
+     * 开启了「跟随换算页」时，把当前币种对写成默认值。
+     * 关掉开关后默认值停在最后一次使用的那一对，不会被重置。
+     */
+    private fun persistPairIfFollowing() {
+        if (!settings.settings.value.followConverterPair) return
+        val current = _converter.value
+        settings.setDefaultPair(current.fromCode, current.toCode)
+    }
+
+    /** 跟随开启时进入主界面：以当前会话为准，把币种对写回默认值 */
+    fun syncDefaultPairFromConverter() {
+        val current = _converter.value
+        settings.setDefaultPair(current.fromCode, current.toCode)
     }
 
     /** 汇率表切换基准：只改表格自己的状态，不影响换算页与走势 */
@@ -233,6 +260,25 @@ class MainViewModel(
         _tableBase.value = code
         savedState[KEY_TABLE_BASE] = code
     }
+
+    // ---------------- 设置页的默认值 ----------------
+    // 改默认值后立即应用到当前会话，用户返回主界面就能看到效果；
+    // 平时在换算页手动改币种不会反向写入设置，默认值只由设置页决定。
+
+    fun applyDefaultPair(base: String, quote: String) {
+        if (base == quote) return
+        // 已经在这对币种上时不必重设：跟随模式下这个调用可能由自己刚写入的默认值触发
+        val current = _converter.value
+        if (current.fromCode == base && current.toCode == quote) return
+        _converter.update { it.copy(fromCode = base, toCode = quote) }
+        savedState[KEY_FROM] = base
+        savedState[KEY_TO] = quote
+        syncTrendWithConverter()
+    }
+
+    fun applyDefaultRange(range: TrendRange) = onTrendRangeChange(range)
+
+    fun applyDefaultTableBase(code: String) = onTableBaseChange(code)
 
     // ---------------- 汇率走势（嵌入换算页） ----------------
 
@@ -360,12 +406,13 @@ class MainViewModel(
                 MainViewModel(
                     ratesStore = RatesRepository(app),
                     historyStore = HistoryRepository(app),
-                    savedState = createSavedStateHandle()
+                    savedState = createSavedStateHandle(),
+                    settings = SettingsStore.get(app)
                 )
             }
         }
 
-        private fun String?.toTrendRange(): TrendRange =
-            this?.let { runCatching { TrendRange.valueOf(it) }.getOrNull() } ?: TrendRange.MONTH
+        private fun String?.toTrendRange(): TrendRange? =
+            this?.let { runCatching { TrendRange.valueOf(it) }.getOrNull() }
     }
 }

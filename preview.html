@@ -107,10 +107,15 @@
 
   /* 顶栏 */
   .app-bar {
-    display: flex; align-items: center; gap: 4px;
+    position: relative;
+    display: flex; align-items: center; justify-content: flex-end; gap: 4px;
     padding: 6px 8px 6px 16px;
   }
-  .app-title { flex: 1; text-align: center; font-size: 21px; font-weight: 700; letter-spacing: .01em; }
+  .app-title {
+    position: absolute; left: 0; right: 0;
+    text-align: center; pointer-events: none;
+    font-size: 21px; font-weight: 700; letter-spacing: .01em;
+  }
   .icon-btn {
     width: 44px; height: 44px; border: none; border-radius: 999px;
     background: transparent; color: var(--on-surface-variant);
@@ -330,6 +335,176 @@
 
   .phone-screen { position: relative; }
 
+  /* ---------- 页面栈与设置页 ---------- */
+  .screen-body { flex: 1; position: relative; display: flex; flex-direction: column; min-height: 0; }
+  .page-main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .page-host { position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
+  .page {
+    position: absolute; inset: 0;
+    background: var(--surface);
+    display: flex; flex-direction: column; align-items: center;
+    pointer-events: auto;
+    will-change: transform, opacity;
+  }
+  .page-bar {
+    flex: 0 0 auto;
+    width: 100%; max-width: 640px;
+    display: flex; align-items: center; gap: 2px;
+    height: 64px; padding: 0 4px;
+    color: var(--on-surface);
+  }
+  .page-title {
+    flex: 1; text-align: center;
+    font-size: 20px; font-weight: 600; letter-spacing: .01em;
+  }
+  .page-scroll { flex: 1; width: 100%; max-width: 640px; overflow-y: auto; overflow-x: hidden; padding-bottom: 28px; }
+  .page-scroll::-webkit-scrollbar { width: 4px; }
+  .page-scroll::-webkit-scrollbar-thumb { background: var(--outline-variant); border-radius: 4px; }
+  .page.narrow { max-width: 640px; margin: 0 auto; }
+
+  .section-label {
+    padding: 20px 20px 8px;
+    font-size: 13px; font-weight: 700; letter-spacing: .02em;
+    color: var(--primary);
+  }
+  .section-gap { height: 12px; }
+
+  /* 设置分组：圆角卡片，组内行用细线分隔 */
+  .setting-group {
+    margin: 0 16px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--surface-variant) 35%, var(--surface));
+    overflow: hidden;
+  }
+
+  .setting-row {
+    width: 100%; display: flex; align-items: center; gap: 12px;
+    min-height: 56px;
+    padding: 13px 16px;
+    background: none; border: none; font: inherit; color: inherit;
+    text-align: left; cursor: pointer;
+    transition: background .15s ease;
+  }
+  .setting-row:active { background: color-mix(in srgb, var(--on-surface) 7%, transparent); }
+  .setting-row.disabled { opacity: .45; cursor: default; }
+  .setting-row.disabled .chev-right { visibility: hidden; }
+  .setting-text { flex: 1; min-width: 0; }
+  .setting-title { display: block; font-size: 16px; line-height: 1.35; }
+  .setting-sub {
+    display: block;
+    margin-top: 2px; font-size: 12px; line-height: 1.5;
+    color: var(--on-surface-variant);
+  }
+  .setting-value { flex: none; font-size: 14px; color: var(--on-surface-variant); }
+  .chev-right { flex: none; width: 18px; height: 18px; color: var(--on-surface-variant); }
+  .row-divider { height: .5px; background: var(--outline-variant); margin: 0 16px; }
+  .row-divider.full { margin-left: 0; }
+
+  /* M3 开关 */
+  .switch {
+    flex: none; position: relative;
+    width: 52px; height: 32px; border-radius: 999px;
+    border: 2px solid var(--outline);
+    background: var(--surface-variant);
+    transition: background .2s ease, border-color .2s ease;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 50%; left: 6px;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--outline);
+    transform: translateY(-50%);
+    transition: all .2s cubic-bezier(.2,.8,.2,1);
+  }
+  .switch.on { background: var(--primary); border-color: var(--primary); }
+  .switch.on::after {
+    left: 26px; width: 24px; height: 24px;
+    background: var(--on-primary);
+  }
+
+  /* 关于页 */
+  .about-hero {
+    display: flex; flex-direction: column; align-items: center;
+    padding: 28px 20px 22px;
+  }
+  .app-icon {
+    width: 76px; height: 76px; border-radius: 18px;
+    background: linear-gradient(165deg, #00838F 0%, #00696E 62%, #00575B 100%);
+    display: grid; place-items: center;
+    box-shadow: 0 8px 20px rgba(0, 105, 110, .28);
+  }
+  .app-icon svg { width: 42px; height: 42px; color: #fff; }
+  .about-name { margin-top: 14px; font-size: 24px; font-weight: 600; }
+  .about-tagline { margin-top: 4px; font-size: 14px; color: var(--on-surface-variant); }
+  .about-version { margin-top: 8px; font-size: 12px; color: var(--on-surface-variant); }
+  .about-foot {
+    margin: 28px 20px 12px; text-align: center;
+    font-size: 11px; color: var(--on-surface-variant);
+  }
+  .license-intro {
+    padding: 16px 20px 12px;
+    font-size: 12px; line-height: 1.65;
+    color: var(--on-surface-variant);
+  }
+  .license-name { padding: 16px 20px 8px; font-size: 13px; font-weight: 700; color: var(--primary); }
+  .license-text {
+    margin: 0; padding: 0 20px 24px;
+    white-space: pre-wrap; word-break: break-word;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 11px; line-height: 1.6;
+    color: var(--on-surface-variant);
+  }
+
+  /* 对话框 */
+  .dialog-scrim {
+    position: absolute; inset: 0; z-index: 60;
+    background: rgba(0,0,0,.32);
+    display: flex; align-items: center; justify-content: center;
+    animation: scrim-in .16s ease;
+  }
+  @keyframes scrim-in { from { opacity: 0; } to { opacity: 1; } }
+  .dialog {
+    width: min(78%, 320px);
+    background: var(--surface);
+    border-radius: 26px;
+    padding: 22px 20px 14px;
+    box-shadow: var(--shadow-2);
+    animation: dialog-in .18s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes dialog-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
+  .dialog-title { font-size: 18px; font-weight: 600; margin-bottom: 10px; }
+  .dialog-option {
+    display: flex; align-items: center; gap: 10px;
+    width: 100%; padding: 7px 0;
+    background: none; border: none; font: inherit; color: inherit;
+    text-align: left; cursor: pointer; font-size: 15px;
+  }
+  .radio {
+    width: 18px; height: 18px; border-radius: 50%;
+    border: 2px solid var(--outline); flex: none; position: relative;
+  }
+  .radio.on { border-color: var(--primary); }
+  .radio.on::after {
+    content: ""; position: absolute; inset: 3px;
+    border-radius: 50%; background: var(--primary);
+  }
+  .dialog-actions { display: flex; justify-content: flex-end; padding-top: 6px; }
+  .dialog-actions button {
+    background: none; border: none; font: inherit;
+    font-size: 14px; font-weight: 600; color: var(--primary);
+    padding: 10px 12px; border-radius: 999px; cursor: pointer;
+  }
+  .dialog-actions button:active { background: color-mix(in srgb, var(--primary) 12%, transparent); }
+
+  /* 默认币种对页 */
+  .pair-body { padding: 4px 20px 16px; }
+  .pair-body .dropdown { margin-top: 22px; }
+  .pair-body .dd-field { padding: 17px 14px; font-size: 15px; }
+  .pair-hint { font-size: 13px; line-height: 1.6; color: var(--on-surface-variant); padding: 4px 20px 6px; }
+
+  .check-mark { flex: none; font-size: 17px; font-weight: 700; color: var(--primary); }
+
+  #statusBar { transition: height .25s ease, padding .25s ease, opacity .2s ease; overflow: hidden; }
+
   /* 侧栏说明 */
   .notes {
     flex: 1 1 300px; max-width: 420px;
@@ -464,14 +639,14 @@
 
 <div class="page-head">
   <h1>汇率计算器 · Material Design 3 界面预览</h1>
-  <p>下方是 Android APP 的真实交互原型（Kotlin + Jetpack Compose 实现同款界面）· 可点击体验换算、互换、汇率表与深色模式</p>
+  <p>下方是 Android APP 的真实交互原型（Kotlin + Jetpack Compose 实现同款界面）· 可点击体验换算、互换、汇率表、设置与关于页</p>
 </div>
 
 <div class="stage">
   <!-- ================= 手机 ================= -->
   <div class="phone">
     <div class="phone-screen">
-      <div class="status-bar">
+      <div class="status-bar" id="statusBar">
         <span id="clock">20:44</span>
         <div class="status-icons">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg>
@@ -479,14 +654,15 @@
         </div>
       </div>
 
+      <div class="screen-body">
+      <div class="page-main" id="pageMain">
       <div class="app-bar">
-        <div style="width:44px"></div>
         <div class="app-title">汇率计算器</div>
-        <button class="icon-btn" id="themeBtn" title="切换深色模式">
-          <svg id="themeIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0 .39-.39.39-1.03 0-1.41l-1.06-1.06zm1.06-10.96c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z"/></svg>
-        </button>
         <button class="icon-btn" id="refreshBtn" title="刷新汇率">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+        </button>
+        <button class="icon-btn" id="settingsBtn" title="设置">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
         </button>
       </div>
 
@@ -627,6 +803,10 @@
         </section>
 
       </div>
+      </div><!-- /page-main -->
+
+      <div class="page-host" id="pageHost"></div>
+      </div><!-- /screen-body -->
 
       <div class="toast" id="toast"></div>
     </div>
@@ -645,7 +825,9 @@
       <li><b>币种覆盖</b>：30 种常用货币，含中文名称与货币符号，自动过滤 API 不提供的币种</li>
       <li><b>离线能力</b>：汇率缓存到本地（SharedPreferences），以欧洲央行发布时刻判定新旧，断网时回退最近一次数据并标注「离线缓存」</li>
       <li><b>汇率走势</b>：直接嵌在换算页结果下方，币种对跟随上方选择，30 天 / 90 天 / 1 年 / 5 年四档区间；折线图 + 最新价、区间涨跌与极值统计；按「币种对 + 区间」缓存，断网可看上次结果（默认 USD→CNY 一年内走内置快照，其余在线获取）</li>
-      <li><b>交互细节</b>：一键互换 ⇅、快捷金额 chips、汇率表点选直达换算、下拉搜索式币种选择</li>
+      <li><b>交互细节</b>：点标题栏回到顶部、一键互换 ⇅、快捷金额 chips、汇率表点选直达换算、下拉搜索式币种选择</li>
+      <li><b>设置</b>：深色模式（跟随系统 / 浅色 / 深色）、动态取色；默认币种对、默认走势区间、汇率表基准；页面之间是系统 Activity 转场（右进左退，下层页移 30%）</li>
+      <li><b>关于</b>：应用图标与版本、项目主页、开源许可、数据来源；许可以列表呈现，MIT 与 Apache 2.0 全文可逐条查看</li>
       <li><b>平板适配</b>：按窗口宽度三档自适应 —— compact 顶部 Tab 单栏 / medium 侧边导航栏 + 居中限宽 / expanded 平板横屏双栏（换算含走势 + 汇率表并排，独立滚动）</li>
       <li><b>适配</b>：手机 / 平板 / 折叠屏 / 分屏，深浅色主题，Android 9 – 17（API 28–37），满足 Android 17 大屏强制自适应要求</li>
     </ul>
@@ -1025,8 +1207,8 @@ function toggleDD(id) {
   closeAllDD();
   if (!wasOpen) {
     dd.classList.add("open");
-    if (id === "ddFrom") buildMenu("fromMenu", state.from, code => { state.from = code; renderConvert(); loadTrend(); });
-    if (id === "ddTo") buildMenu("toMenu", state.to, code => { state.to = code; renderConvert(); loadTrend(); });
+    if (id === "ddFrom") buildMenu("fromMenu", state.from, code => { state.from = code; renderConvert(); loadTrend(); syncFollowPair(); });
+    if (id === "ddTo") buildMenu("toMenu", state.to, code => { state.to = code; renderConvert(); loadTrend(); syncFollowPair(); });
     if (id === "ddBase") buildMenu("baseMenu", state.base, code => { state.base = code; renderRates(); });
   }
 }
@@ -1130,18 +1312,416 @@ $("swapBtn").addEventListener("click", () => {
   [state.from, state.to] = [state.to, state.from];
   renderConvert();
   loadTrend();
+  syncFollowPair();
   showToast(`已互换：${find(state.from).code} ⇄ ${find(state.to).code}`);
 });
 
-/* 主题切换 */
-const sunPath = '<path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0 .39-.39.39-1.03 0-1.41l-1.06-1.06zm1.06-10.96c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z"/>';
-const moonPath = '<path d="M9.37 5.51c-.18.64-.27 1.31-.27 1.99 0 4.08 3.32 7.4 7.4 7.4.68 0 1.35-.09 1.99-.27C17.45 17.19 14.93 19 12 19c-3.86 0-7-3.14-7-7 0-2.93 1.81-5.45 4.37-6.49zM12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>';
-$("themeBtn").addEventListener("click", () => {
-  const html = document.documentElement;
-  const dark = html.dataset.theme === "dark";
-  html.dataset.theme = dark ? "light" : "dark";
-  $("themeIcon").innerHTML = dark ? sunPath : moonPath;
-  showToast(dark ? "已切换浅色模式" : "已切换深色模式");
+/* 开启「跟随换算页」时，换算页的币种对就是默认值 */
+function syncFollowPair() {
+  if (!settings.follow) return;
+  settings.pairBase = state.from;
+  settings.pairQuote = state.to;
+}
+
+/* ================= 设置与二级页面（对应 APP 的路由栈与转场） ================= */
+const settings = {
+  theme: "system",        // system | light | dark
+  dynamicColor: true,
+  follow: false,          // 默认币种对是否跟随换算页
+  pairBase: "USD",
+  pairQuote: "CNY",
+  range: 30,
+  tableBase: "USD"
+};
+
+const LICENSES = [
+  { name: "汇率计算器", license: "MIT License", textId: "licMit" },
+  { name: "Kotlin", license: "Apache License 2.0", textId: "licApache" },
+  { name: "Kotlin Coroutines", license: "Apache License 2.0", textId: "licApache" },
+  { name: "Jetpack Compose", license: "Apache License 2.0", textId: "licApache" },
+  { name: "Material 3", license: "Apache License 2.0", textId: "licApache" },
+  { name: "AndroidX（Core / Activity / Lifecycle / Annotation / Collection）", license: "Apache License 2.0", textId: "licApache" },
+  { name: "OkHttp", license: "Apache License 2.0", textId: "licApache" },
+  { name: "Okio", license: "Apache License 2.0", textId: "licApache" }
+];
+
+const CHEV_R = '<svg class="chev-right" viewBox="0 0 24 24" fill="currentColor"><path d="M9.29 6.71a1 1 0 0 0 0 1.41L13.17 12l-3.88 3.88a1 1 0 1 0 1.41 1.41l4.59-4.59a1 1 0 0 0 0-1.41L10.7 6.7a1 1 0 0 0-1.41.01z"/></svg>';
+const CHEV_L = '<svg viewBox="0 0 24 24" fill="currentColor" style="width:23px;height:23px"><path d="M14.71 6.71a1 1 0 0 1 0 1.41L10.83 12l3.88 3.88a1 1 0 1 1-1.41 1.41l-4.59-4.59a1 1 0 0 1 0-1.41l4.59-4.58a1 1 0 0 1 1.41-.01z"/></svg>';
+const CHEV_DOWN = '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5H7z"/></svg>';
+const SWAP_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3L5 6.99h3V14h2V6.99h3L9 3z"/></svg>';
+
+const host = $("pageHost");
+
+function themeLabel() {
+  return settings.theme === "system" ? "跟随系统" : settings.theme === "dark" ? "深色" : "浅色";
+}
+
+function applyTheme() {
+  const dark = settings.theme === "dark" ||
+    (settings.theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+}
+
+function settingRow(o) {
+  return `<button class="setting-row ${o.disabled ? "disabled" : ""}"
+      ${o.action && !o.disabled ? `data-action="${o.action}"` : ""}
+      ${o.key ? `data-key="${o.key}"` : ""}>
+    <span class="setting-text">
+      <span class="setting-title">${o.title}</span>
+      ${o.sub ? `<span class="setting-sub">${o.sub}</span>` : ""}
+    </span>
+    ${o.value != null ? `<span class="setting-value">${o.value}</span>` : ""}
+    ${o.trailing || ""}
+    ${o.chevron ? CHEV_R : ""}
+  </button>`;
+}
+
+/* 页面入栈/出栈：与系统 Activity 转场一致 —— 新页从右整页滑入，
+   下层页左移 30%（AOSP activity_open_enter / exit 的参数） */
+let depth = 0;
+
+function currentPage() {
+  const pages = [...host.children].filter(n => !n.hasAttribute("data-leaving"));
+  return pages[pages.length - 1] || null;
+}
+
+const EASE_SLIDE = "cubic-bezier(.23,1,.32,1)";
+const SLIDE = `transform .3s ${EASE_SLIDE}`;
+
+function pushPage(el) {
+  const prev = currentPage();
+  const main = $("pageMain");
+  el.style.transition = "none";
+  el.style.transform = "translateX(100%)";
+  el.style.pointerEvents = "none";
+  host.appendChild(el);
+  void el.offsetWidth; // 先落一次起始位置，否则和终值合并、动画被跳过
+  requestAnimationFrame(() => {
+    el.style.transition = SLIDE;
+    el.style.transform = "translateX(0)";
+    el.style.pointerEvents = "";
+    const under = prev || main;
+    if (under) {
+      under.style.transition = SLIDE;
+      under.style.transform = "translateX(-30%)";
+      under.style.pointerEvents = "none";
+    }
+  });
+  depth++;
+}
+
+function popPage() {
+  const cur = currentPage();
+  if (!cur) return;
+  cur.setAttribute("data-leaving", "");
+  let prev = null;
+  for (const node of host.children) {
+    if (node === cur) break;
+    if (!node.hasAttribute("data-leaving")) prev = node;
+  }
+  const main = $("pageMain");
+  cur.style.transition = SLIDE;
+  cur.style.transform = "translateX(100%)";
+  cur.style.pointerEvents = "none";
+  setTimeout(() => cur.remove(), 320);
+  const under = prev || main;
+  if (under) {
+    under.style.transition = SLIDE;
+    under.style.transform = "translateX(0)";
+    under.style.pointerEvents = "";
+  }
+  depth = Math.max(0, depth - 1);
+}
+
+function pageShell(title, body) {
+  const el = document.createElement("div");
+  el.className = "page";
+  el.innerHTML = `
+    <div class="page-bar">
+      <button class="icon-btn" data-back>${CHEV_L}</button>
+      <div class="page-title">${title}</div>
+      <div style="width:44px"></div>
+    </div>
+    <div class="page-scroll">${body}</div>`;
+  el.querySelector("[data-back]").addEventListener("click", popPage);
+  return el;
+}
+
+function updateSettingValue(key, text) {
+  const el = host.querySelector(`[data-key="${key}"] .setting-value`);
+  if (el) el.textContent = text;
+}
+
+function showOptionDialog(title, options, selected, onPick) {
+  const page = currentPage();
+  if (!page) return;
+  const scrim = document.createElement("div");
+  scrim.className = "dialog-scrim";
+  scrim.innerHTML = `<div class="dialog">
+    <div class="dialog-title">${title}</div>
+    ${options.map(([v, label]) => `
+      <button class="dialog-option" data-v="${v}">
+        <span class="radio ${v === selected ? "on" : ""}"></span>${label}
+      </button>`).join("")}
+    <div class="dialog-actions"><button data-cancel>取消</button></div>
+  </div>`;
+  scrim.querySelectorAll("[data-v]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const raw = btn.dataset.v;
+      onPick(isNaN(Number(raw)) ? raw : Number(raw));
+      scrim.remove();
+    });
+  });
+  scrim.querySelector("[data-cancel]").addEventListener("click", () => scrim.remove());
+  scrim.addEventListener("click", e => { if (e.target === scrim) scrim.remove(); });
+  page.appendChild(scrim);
+}
+
+function openSettings() {
+  const el = pageShell("设置", `
+    <div class="section-label">外观</div>
+    <div class="setting-group">
+      ${settingRow({ key: "theme", title: "深色模式", value: themeLabel(), action: "theme", chevron: true })}
+      <div class="row-divider"></div>
+      ${settingRow({ title: "动态取色", sub: "跟随壁纸配色，仅 Android 12 及以上生效", action: "dynamic", trailing: `<span class="switch ${settings.dynamicColor ? "on" : ""}"></span>` })}
+    </div>
+    <div class="section-label">默认值</div>
+    <div class="setting-group">
+      ${settingRow({ key: "pair", title: "默认币种对", value: `${settings.pairBase} → ${settings.pairQuote}`, action: "pair", chevron: true, disabled: settings.follow })}
+      <div class="row-divider"></div>
+      ${settingRow({ key: "follow", title: "跟随换算页", sub: "换算页换币种时自动记为默认，重启后沿用", action: "follow", trailing: `<span class="switch ${settings.follow ? "on" : ""}"></span>` })}
+      <div class="row-divider"></div>
+      ${settingRow({ key: "range", title: "默认走势区间", value: RANGE_LABEL[settings.range], action: "range", chevron: true })}
+      <div class="row-divider"></div>
+      ${settingRow({ key: "tableBase", title: "汇率表基准", value: settings.tableBase, action: "tableBase", chevron: true })}
+    </div>
+    <div style="height:24px"></div>
+    <div class="setting-group">
+      ${settingRow({ title: "关于", action: "about", chevron: true })}
+    </div>
+    <div style="height:8px"></div>
+  `);
+
+  el.querySelectorAll("[data-action]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      switch (btn.dataset.action) {
+        case "theme":
+          showOptionDialog("深色模式", [["system", "跟随系统"], ["light", "浅色"], ["dark", "深色"]],
+            settings.theme, v => {
+              settings.theme = v;
+              applyTheme();
+              updateSettingValue("theme", themeLabel());
+            });
+          break;
+        case "dynamic":
+          settings.dynamicColor = !settings.dynamicColor;
+          btn.querySelector(".switch").classList.toggle("on", settings.dynamicColor);
+          showToast("预览固定为青绿配色，真机在 Android 12+ 跟随壁纸");
+          break;
+        case "pair":
+          if (settings.follow) return;
+          openPair();
+          break;
+        case "follow": {
+          settings.follow = !settings.follow;
+          btn.querySelector(".switch").classList.toggle("on", settings.follow);
+          if (settings.follow) {
+            settings.pairBase = state.from;
+            settings.pairQuote = state.to;
+            updateSettingValue("pair", `${settings.pairBase} → ${settings.pairQuote}`);
+          }
+          const pairRow = document.querySelector('.page:not([data-leaving]) [data-key="pair"]');
+          if (pairRow) pairRow.classList.toggle("disabled", settings.follow);
+          showToast(settings.follow ? "默认币种对将跟随换算页" : "已恢复手动设置默认币种对");
+          break;
+        }
+        case "range":
+          showOptionDialog("默认走势区间",
+            [[30, "30 天"], [90, "90 天"], [365, "1 年"], [1825, "5 年"]],
+            settings.range, v => {
+              settings.range = v;
+              updateSettingValue("range", RANGE_LABEL[v]);
+            });
+          break;
+        case "tableBase": openTableBase(); break;
+        case "about": openAbout(); break;
+      }
+    });
+  });
+
+  pushPage(el);
+}
+
+/* 默认币种对：两个下拉，选到同一枚自动对调 */
+function openPair() {
+  let base = settings.pairBase;
+  let quote = settings.pairQuote;
+
+  const el = pageShell("默认币种对", `
+    <div class="pair-hint">打开应用时的换算币种，修改后立即生效</div>
+    <div class="pair-body">
+      <div class="dropdown" id="pairFrom">
+        <div class="dd-label">从</div>
+        <button class="dd-field"><span id="pairFromText"></span>${CHEV_DOWN}</button>
+        <div class="dd-menu"></div>
+      </div>
+      <div class="dropdown" id="pairTo">
+        <div class="dd-label">到</div>
+        <button class="dd-field"><span id="pairToText"></span>${CHEV_DOWN}</button>
+        <div class="dd-menu"></div>
+      </div>
+    </div>`);
+
+  const render = () => {
+    el.querySelector("#pairFromText").textContent = `${base} ${find(base).nameZh}`;
+    el.querySelector("#pairToText").textContent = `${quote} ${find(quote).nameZh}`;
+  };
+
+  const bind = (container, current, onPick) => {
+    const field = container.querySelector(".dd-field");
+    const menu = container.querySelector(".dd-menu");
+    field.addEventListener("click", e => {
+      e.stopPropagation();
+      const wasOpen = container.classList.contains("open");
+      closeAllDD();
+      if (wasOpen) return;
+      container.classList.add("open");
+      menu.innerHTML = CATALOG.filter(c => state.snapshot.rates[c.code] != null).map(c => `
+        <div class="dd-item ${c.code === current() ? "selected" : ""}" data-code="${c.code}">
+          <span>${c.nameZh}&nbsp;&nbsp;${c.code}</span>
+          <span class="sym">${c.symbol}</span>
+        </div>`).join("");
+      menu.querySelectorAll(".dd-item").forEach(item => {
+        item.addEventListener("click", ev => {
+          ev.stopPropagation();
+          onPick(item.dataset.code);
+          container.classList.remove("open");
+        });
+      });
+    });
+  };
+
+  bind(el.querySelector("#pairFrom"), () => base, picked => {
+    if (picked === quote) { [base, quote] = [picked, base]; } else { base = picked; }
+    commit();
+  });
+  bind(el.querySelector("#pairTo"), () => quote, picked => {
+    if (picked === base) { [quote, base] = [picked, quote]; } else { quote = picked; }
+    commit();
+  });
+
+  function commit() {
+    settings.pairBase = base;
+    settings.pairQuote = quote;
+    render();
+    updateSettingValue("pair", `${base} → ${quote}`);
+  }
+
+  render();
+  pushPage(el);
+}
+
+/* 汇率表基准：单选列表 */
+function openTableBase() {
+  const rows = CATALOG.map(c => `
+    ${settingRow({
+      title: c.nameZh,
+      sub: `${c.code} · ${c.symbol}`,
+      action: `base:${c.code}`,
+      trailing: c.code === settings.tableBase ? '<span class="check-mark">✓</span>' : ""
+    })}
+    <div class="row-divider"></div>`).join("");
+
+  const el = pageShell("汇率表基准",
+    `<div class="license-intro">汇率表页默认以该币种为基准，不影响换算页</div>${rows}`);
+
+  el.querySelectorAll("[data-action]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const code = btn.dataset.action.slice(5);
+      settings.tableBase = code;
+      state.base = code;
+      renderRates();
+      updateSettingValue("tableBase", code);
+      popPage();
+    });
+  });
+  pushPage(el);
+}
+
+/* 关于 */
+function openAbout() {
+  const el = pageShell("关于", `
+    <div class="about-hero">
+      <div class="app-icon">${SWAP_ICON}</div>
+      <div class="about-name">汇率计算器</div>
+      <div class="about-tagline">轻量的汇率换算与走势工具</div>
+      <div class="about-version">版本 1.4.0</div>
+    </div>
+    <div style="height:24px"></div>
+    <div class="setting-group">
+      ${settingRow({ title: "项目主页", sub: "github.com/huangyss/currency-calculator", action: "github", chevron: true })}
+      <div class="row-divider"></div>
+      ${settingRow({ title: "开源许可", sub: "MIT License", action: "licenses", chevron: true })}
+      <div class="row-divider"></div>
+      ${settingRow({ title: "数据来源", sub: "汇率来自欧洲央行（ECB）每个工作日发布的参考汇率，通过 Frankfurter 开放接口获取，仅供参考，不构成任何交易依据。" })}
+    </div>
+    <div class="about-foot">© 2026 Horizon · 非商业开源项目</div>
+  `);
+
+  el.querySelector('[data-action="github"]').addEventListener("click", () => {
+    window.open("https://github.com/huangyss/currency-calculator", "_blank");
+  });
+  el.querySelector('[data-action="licenses"]').addEventListener("click", openLicenses);
+  pushPage(el);
+}
+
+/* 开源许可：列表 → 全文 */
+function openLicenses() {
+  const rows = LICENSES.map((l, i) => `
+    ${settingRow({ title: l.name, sub: l.license, action: `lic${i}`, chevron: true })}
+    ${i < LICENSES.length - 1 ? '<div class="row-divider"></div>' : ""}`).join("");
+
+  const el = pageShell("开源许可",
+    `<div class="license-intro">本应用以 MIT License 开源。下面是使用到的开源组件及其许可，点击任一项查看全文。</div><div class="setting-group">${rows}</div>`);
+
+  LICENSES.forEach((l, i) => {
+    el.querySelector(`[data-action="lic${i}"]`).addEventListener("click", () => openLicense(l));
+  });
+  pushPage(el);
+}
+
+function openLicense(item) {
+  const raw = $(item.textId).textContent.trim();
+  const escaped = raw.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const el = pageShell(item.license,
+    `<div class="license-name">${item.name}</div><pre class="license-text">${escaped}</pre>`);
+  pushPage(el);
+}
+
+/* 二级页：点标题栏回到顶部（返回键以外都可点，与 APP 一致） */
+host.addEventListener("click", (e) => {
+  const bar = e.target.closest(".page-bar");
+  if (!bar || e.target.closest("button")) return;
+  const scroller = bar.closest(".page").querySelector(".page-scroll");
+  if (scroller) scroller.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+$("settingsBtn").addEventListener("click", openSettings);
+applyTheme();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+  if (settings.theme === "system") applyTheme();
+});
+
+/* 点标题栏回到顶部（APP 里同样的入口，状态栏那条区域属于系统、应用收不到触摸） */
+document.querySelector(".app-bar").addEventListener("click", (e) => {
+  if (e.target.closest("button")) return;
+  if (document.querySelector(".phone").classList.contains("tablet")) {
+    document.querySelectorAll(".tablet .content > section")
+      .forEach(s => s.scrollTo({ top: 0, behavior: "smooth" }));
+  } else {
+    document.querySelector(".content")
+      .scrollTo({ top: 0, behavior: "smooth" });
+  }
 });
 
 /* 刷新：尝试实时获取，失败则提示用快照 */
@@ -1188,6 +1768,233 @@ tick(); setInterval(tick, 30000);
     }
   } catch (e) { /* 保持内置快照 */ }
 })();
+</script>
+
+<script type="text/plain" id="licMit">
+MIT License
+
+Copyright (c) 2026 Horizon (huangyss)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</script>
+<script type="text/plain" id="licApache">
+Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
 </script>
 </body>
 </html>

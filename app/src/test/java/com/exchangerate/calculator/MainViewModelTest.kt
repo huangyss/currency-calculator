@@ -1,6 +1,7 @@
 package com.exchangerate.calculator
 
 import androidx.lifecycle.SavedStateHandle
+import com.exchangerate.calculator.data.AppSettings
 import com.exchangerate.calculator.data.HistoryResult
 import com.exchangerate.calculator.data.HistoryStore
 import com.exchangerate.calculator.data.RateErrorKind
@@ -10,7 +11,13 @@ import com.exchangerate.calculator.data.RateSeries
 import com.exchangerate.calculator.data.RateSnapshot
 import com.exchangerate.calculator.data.RateSource
 import com.exchangerate.calculator.data.RatesStore
+import com.exchangerate.calculator.data.SettingsSource
+import com.exchangerate.calculator.data.ThemeMode
 import com.exchangerate.calculator.data.TrendRange
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -77,11 +84,86 @@ class MainViewModelTest {
         }
     }
 
+    private class FakeSettings(initial: AppSettings = AppSettings()) : SettingsSource {
+        private val _settings = MutableStateFlow(initial)
+        override val settings: StateFlow<AppSettings> = _settings.asStateFlow()
+
+        override fun setThemeMode(mode: ThemeMode) = _settings.update { it.copy(themeMode = mode) }
+
+        override fun setDynamicColor(enabled: Boolean) =
+            _settings.update { it.copy(dynamicColor = enabled) }
+
+        override fun setFollowConverterPair(enabled: Boolean) =
+            _settings.update { it.copy(followConverterPair = enabled) }
+
+        override fun setDefaultPair(base: String, quote: String) {
+            if (base != quote) _settings.update { it.copy(defaultBase = base, defaultQuote = quote) }
+        }
+
+        override fun setDefaultRange(range: TrendRange) =
+            _settings.update { it.copy(defaultRange = range) }
+
+        override fun setDefaultTableBase(code: String) =
+            _settings.update { it.copy(defaultTableBase = code) }
+    }
+
     private fun viewModel(
         rates: FakeRatesStore = FakeRatesStore { RateResult(snapshot, RateSource.NETWORK) },
         history: FakeHistoryStore = FakeHistoryStore(),
-        savedState: SavedStateHandle = SavedStateHandle()
-    ) = MainViewModel(rates, history, savedState)
+        savedState: SavedStateHandle = SavedStateHandle(),
+        settings: FakeSettings = FakeSettings()
+    ) = MainViewModel(rates, history, savedState, settings)
+
+    @Test
+    fun `没有保存状态时使用设置里的默认值`() {
+        val settings = FakeSettings(
+            AppSettings(
+                defaultBase = "EUR",
+                defaultQuote = "JPY",
+                defaultRange = TrendRange.YEAR,
+                defaultTableBase = "EUR"
+            )
+        )
+        val vm = viewModel(settings = settings)
+
+        assertEquals("EUR", vm.converter.value.fromCode)
+        assertEquals("JPY", vm.converter.value.toCode)
+        assertEquals(TrendRange.YEAR, vm.trend.value.range)
+        assertEquals("EUR", vm.tableBase.value)
+    }
+
+    @Test
+    fun `保存状态优先于设置默认值`() {
+        val saved = SavedStateHandle(
+            mapOf(
+                MainViewModel.KEY_FROM to "GBP",
+                MainViewModel.KEY_TO to "HKD",
+                MainViewModel.KEY_RANGE to TrendRange.QUARTER.name,
+                MainViewModel.KEY_TABLE_BASE to "GBP"
+            )
+        )
+        val settings = FakeSettings(AppSettings(defaultBase = "EUR", defaultQuote = "JPY"))
+        val vm = viewModel(savedState = saved, settings = settings)
+
+        assertEquals("GBP", vm.converter.value.fromCode)
+        assertEquals("HKD", vm.converter.value.toCode)
+        assertEquals(TrendRange.QUARTER, vm.trend.value.range)
+        assertEquals("GBP", vm.tableBase.value)
+    }
+
+    @Test
+    fun `设置里改默认币种对后换算与走势一起切换`() {
+        val history = FakeHistoryStore { b, q, _ -> HistoryResult(seriesOf(b, q), RateSource.NETWORK) }
+        val vm = viewModel(history = history)
+
+        vm.applyDefaultPair("EUR", "JPY")
+
+        assertEquals("EUR", vm.converter.value.fromCode)
+        assertEquals("JPY", vm.converter.value.toCode)
+        assertEquals("EUR", vm.trend.value.base)
+        assertEquals("JPY", vm.trend.value.quote)
+        assertTrue(history.calls.any { it.startsWith("EUR/JPY") })
+    }
 
     @Test
     fun `初始化后加载汇率并按换算币种拉取走势`() {
@@ -338,6 +420,64 @@ class MainViewModelTest {
         val before = history.calls.size
 
         vm.refresh(force = true)
+
+        assertEquals(before, history.calls.size)
+    }
+
+    @Test
+    fun `开启跟随后换币种会写回默认值`() {
+        val settings = FakeSettings(AppSettings(followConverterPair = true))
+        val vm = viewModel(settings = settings)
+
+        vm.onFromChange("EUR")
+        vm.onToChange("JPY")
+
+        assertEquals("EUR", settings.settings.value.defaultBase)
+        assertEquals("JPY", settings.settings.value.defaultQuote)
+    }
+
+    @Test
+    fun `关闭跟随时换币种不改默认值`() {
+        val settings = FakeSettings(AppSettings(followConverterPair = false))
+        val vm = viewModel(settings = settings)
+
+        vm.onFromChange("EUR")
+        vm.onToChange("JPY")
+
+        assertEquals("USD", settings.settings.value.defaultBase)
+        assertEquals("CNY", settings.settings.value.defaultQuote)
+    }
+
+    @Test
+    fun `跟随开启时互换也会写回默认值`() {
+        val settings = FakeSettings(AppSettings(followConverterPair = true))
+        val vm = viewModel(settings = settings)
+
+        vm.swap()
+
+        assertEquals("CNY", settings.settings.value.defaultBase)
+        assertEquals("USD", settings.settings.value.defaultQuote)
+    }
+
+    @Test
+    fun `跟随开启时进入主界面以当前币种对覆盖默认值`() {
+        val settings = FakeSettings(AppSettings(followConverterPair = true))
+        val vm = viewModel(settings = settings)
+        settings.setDefaultPair("EUR", "JPY")
+
+        vm.syncDefaultPairFromConverter()
+
+        assertEquals("USD", settings.settings.value.defaultBase)
+        assertEquals("CNY", settings.settings.value.defaultQuote)
+    }
+
+    @Test
+    fun `默认币种对与当前会话相同时不重复拉走势`() {
+        val history = FakeHistoryStore()
+        val vm = viewModel(history = history)
+        val before = history.calls.size
+
+        vm.applyDefaultPair("USD", "CNY")
 
         assertEquals(before, history.calls.size)
     }

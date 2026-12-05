@@ -15,8 +15,8 @@ android {
         applicationId = "com.exchangerate.calculator"
         minSdk = 28
         targetSdk = 37
-        versionCode = 10
-        versionName = "1.3.8"
+        versionCode = 14000
+        versionName = "1.4.0"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -84,6 +84,8 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+    // 页面转场（AnimatedContent），material3 只带 animation-core，不含这层封装
+    implementation("androidx.compose.animation:animation")
 
     // 网络请求（汇率数据）
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

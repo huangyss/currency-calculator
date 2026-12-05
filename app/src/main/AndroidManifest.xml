@@ -22,6 +22,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 二级页面宿主：每个页面一个实例，转场交由系统 WindowManager 处理 -->
+        <activity
+            android:name=".PageActivity"
+            android:exported="false"
+            android:theme="@style/Theme.CurrencyCalc" />
     </application>
 
 </manifest>
