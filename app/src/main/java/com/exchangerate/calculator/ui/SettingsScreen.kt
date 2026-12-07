@@ -84,6 +84,7 @@ fun SettingsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onFollowChange: (Boolean) -> Unit,
+    onRememberAmountChange: (Boolean) -> Unit,
     onRangeChange: (TrendRange) -> Unit,
     onOpenPair: () -> Unit,
     onOpenTableBase: () -> Unit,
@@ -161,6 +162,20 @@ fun SettingsScreen(
                 showChevron = true,
                 onClick = onOpenTableBase
             )
+        }
+
+        SectionHeader(stringResource(R.string.settings_section_behavior))
+
+        SettingGroup {
+            SettingRow(
+                title = stringResource(R.string.settings_remember_amount),
+                subtitle = stringResource(R.string.settings_remember_amount_desc)
+            ) {
+                Switch(
+                    checked = settings.rememberAmount,
+                    onCheckedChange = onRememberAmountChange
+                )
+            }
         }
 
         Spacer(Modifier.height(24.dp))

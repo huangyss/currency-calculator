@@ -1,6 +1,6 @@
 # 汇率计算器
 
-**Kotlin + Jetpack Compose + Material Design 3** 编写的 Android 汇率换算应用。数据取自欧洲央行每日参考汇率，界面为手机、平板、折叠屏做了三档自适应布局。
+一款专注日常换算的 Android 小工具：**30 种货币**、欧洲央行每日参考汇率、30 天到 5 年的走势图，手机、平板、折叠屏都能用得顺手。使用 **Kotlin + Jetpack Compose + Material Design 3** 实现。
 
 [![Release](https://img.shields.io/github/v/release/huangyss/currency-calculator?color=teal&label=release)](https://github.com/huangyss/currency-calculator/releases)
 [![CI](https://github.com/huangyss/currency-calculator/actions/workflows/android.yml/badge.svg)](https://github.com/huangyss/currency-calculator/actions/workflows/android.yml)
@@ -10,7 +10,7 @@
 
 ## 界面
 
-| 手机 · 换算 | 手机 · 汇率走势 |
+| 手机 · 换算 | 手机 · 走势 |
 |:---:|:---:|
 | ![手机换算页](docs/screenshots/phone-convert.png) | ![手机走势页](docs/screenshots/phone-trend.png) |
 
@@ -28,34 +28,54 @@
 
 ## 下载安装
 
-在 [Releases 页面](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新 APK（当前 v1.4.0），手机上打开即可安装，要求 **Android 9 及以上**。
+到 [Releases](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新的 `CurrencyCalculator-v1.4.1.apk`，在手机上打开即可安装。要求 **Android 9 及以上**（API 28+），无需联网权限之外的任何授权。
 
 > [!WARNING]
 > **安装包使用 Android 调试签名，仅供体验，不可用于正式分发。**
 > 调试密钥由构建机器自动生成，换机器或重装 SDK 后就会变化，届时新包无法覆盖旧包，只能卸载重装（本地数据会丢失）；应用商店与企业 MDM 也会拒收。需要正式分发，请自行生成 release keystore 后构建。
 
-Release 构建已开启 R8 混淆与资源压缩（APK 约 2.7 MB），混淆产物附 `mapping.txt` 用于还原堆栈。
+Release 构建开启 R8 混淆与资源压缩，APK 约 2.8 MB，同时产出 `mapping.txt` 用于还原堆栈。
 
 ## 功能
 
-| 功能 | 说明 |
-|------|------|
-| 汇率换算 | 30 种常用货币，数据来自欧洲央行（ECB）每日参考汇率，经 Frankfurter 开放 API 获取，免密钥 |
-| 一键互换 | 点击中间 ⇅ 互换源币种与目标币种 |
-| 汇率一览 | 以任意币种为基准查看全部汇率，点选即设为换算目标；基准与换算页各记各的，互不影响 |
-| 汇率走势 | 换算结果下方的折线图，币种对跟随换算选择，30 天 / 90 天 / 1 年 / 5 年四档区间，含最新价、区间涨跌与极值统计 |
-| 快捷金额 | 100 / 500 / 1000 / 5000 一键填入 |
-| 输入容错 | 全角数字自动转半角；粘贴 `1,234.56` 或欧洲写法 `1.234,56` 都能正确识别，不会差十倍 |
-| 离线可用 | 缓存汇率，断网时回退最近一次数据并明确标注「离线缓存」 |
-| 刷新不闪屏 | 汇率与走势都保留旧内容，新数据到位后整体替换；切换走势区间时旧图淡化并盖一层遮罩，卡片高度不跳 |
-| 左右横滑 | 手机竖屏下，换算页与汇率表之间可直接滑动切换，标签跟随手指；横屏与平板双栏布局不参与滑动 |
-| 设置 | 深色模式（跟随系统 / 浅色 / 深色）、动态取色（Android 12+）、默认币种对、默认走势区间、汇率表基准，修改立即生效 |
-| 跟随换算页 | 开启后换算页每次切换币种都记为默认对，下次启动沿用；关闭后默认值停在最后一次使用的那一对 |
-| 关于与许可 | 应用图标居中、版本号、项目主页与数据来源；按组件列出 8 项开源依赖，可查看 MIT / Apache 2.0 全文 |
-| 系统转场 | 设置及其子页面由独立 Activity 承载，进出动画使用系统转场，与系统设置一致 |
-| 点标题栏回顶 | 主界面与各二级页都可点标题栏回到顶部，平板双栏布局两栏一起回顶 |
-| 大额不溢出 | 结果数字按可用宽度在 36sp–18sp 间自动缩放，始终单行完整显示 |
-| Material Design 3 | 支持动态取色（Android 12+）、深色模式、大字号跟随系统 |
+### 换算
+
+- **30 种常用货币**，含中文名与货币符号；数据来自欧洲央行（ECB）每日参考汇率，经 [Frankfurter](https://frankfurter.dev/) 开放接口获取，免密钥
+- **一键互换**：点中间的 ⇅ 交换源币种与目标币种，走势图同步切换
+- **快捷金额**：100 / 500 / 1000 / 5000 一键填入
+- **输入容错**：全角数字自动转半角；粘贴 `1,234.56` 或欧洲写法 `1.234,56` 都能正确识别，不会差十倍；输入上限 12 个字符
+- **大额不溢出**：结果数字按可用宽度在 40sp–18sp 间逐级缩放，始终单行完整显示
+
+### 汇率表
+
+- 以任意币种为基准，查看其余 29 种货币的汇率
+- 点选任意一行即设为换算目标；手机布局下自动回到换算页
+- **基准独立**：汇率表的基准与换算页的源币种互不影响，各记各的
+
+### 汇率走势
+
+- 折线图嵌在换算结果下方，币种对跟随上方选择
+- **四档区间**：30 天 / 90 天 / 1 年 / 5 年
+- 最新价、区间涨跌、区间最高 / 最低，一并给出对应日期
+- 切换区间时旧图淡化并盖一层遮罩，新数据到达后整体替换，卡片高度不跳
+- 走势按「币种对 + 区间」缓存，断网时可回看上次结果
+
+### 设置与个性化
+
+- **深色模式**：跟随系统 / 浅色 / 深色三档，修改立即生效
+- **动态取色**：Android 12+ 跟随壁纸配色
+- **默认值**：默认币种对、默认走势区间、汇率表默认基准
+- **跟随换算页**：开启后，换算页每次切换或互换币种都会记为默认对，下次启动沿用
+- **保存输入金额**：默认开启，离开应用时记下当前金额，冷启动恢复；关闭后不再写入，并清除已保存的值
+- 设置与子页面由独立 Activity 承载，进出使用**系统 Activity 转场**，与系统设置一致
+
+### 细节
+
+- **点标题栏回到顶部**：主界面与各二级页都支持；平板双栏布局两栏一起回顶
+- **左右横滑**：手机竖屏下，换算页与汇率表之间可直接滑动切换，标签跟随手指；横屏与平板双栏不参与滑动
+- **刷新不闪屏**：汇率与走势都保留旧内容，新数据到位后整体替换；后台刷新静默进行，不弹错误提示
+- **加载骨架**：结果与走势首次加载时用骨架占位，避免白屏与布局跳动
+- **关于与许可**：应用图标居中，含版本号、项目主页与数据来源；按组件列出 8 条许可（应用自身 + 7 项依赖），可逐条查看 MIT / Apache 2.0 全文
 
 ## 自适应布局
 
@@ -67,7 +87,21 @@ Release 构建已开启 R8 混淆与资源压缩（APK 约 2.7 MB），混淆产
 | 600–840dp | 手机横屏、平板竖屏 | 侧边 NavigationRail + 单栏，内容居中限宽 640dp |
 | ≥ 840dp | 平板横屏、折叠屏展开 | 双栏并排：左「换算 + 走势」，右「汇率表」，各自独立滚动 |
 
-这也满足 Android 17（targetSdk 37）对大屏设备的要求——不再锁定屏幕方向与尺寸。
+这也满足 Android 17（targetSdk 37）对大屏设备的要求——不锁定屏幕方向与尺寸。
+
+## 数据与缓存
+
+汇率来自 [Frankfurter API](https://frankfurter.dev/)，即欧洲央行每个工作日约 16:00 CET 发布的参考汇率。
+
+缓存新旧不用固定 TTL 判定，而是比照 **ECB 的实际发布时刻**（工作日 16:00 CET/CEST，周末回退到最近一个工作日）：只要数据已覆盖最近一次发布，就视为最新。
+
+发布时刻只是「应该有新数据」的时间点，接口本身可能滞后几分钟。因此还会交叉校验**数据自身的日期**：抓取时间在发布之后、但数据日期仍是上一交易日的，说明拿到的是发布前的旧值——这类缓存在 20 分钟宽限期内先沿用，超过后判定过期并重新拉取。仓库会返回数据来源（`NETWORK` / `CACHE` / `FALLBACK`），界面据此标注「离线缓存」，不自行猜测。
+
+走势数据同样按「币种对 + 区间」缓存，沿用同一套新鲜度判定；5 年区间约 1300 个交易日，缓存只保留最近 8 组「币种对 + 区间」。
+
+自动刷新失败（断网、接口异常、节假日数据未更新）后会冷却 15 分钟，期间切回前台不再重复请求；后台刷新是静默的，不会盖住走势图，也不弹错误提示。
+
+本应用仅供学习与日常换算参考，不构成任何交易依据。
 
 ## 技术栈
 
@@ -75,7 +109,7 @@ Release 构建已开启 R8 混淆与资源压缩（APK 约 2.7 MB），混淆产
 |------|------|
 | 语言 | Kotlin 2.4.21（AGP 9 内置 Kotlin 与 Compose 编译器插件） |
 | UI | Jetpack Compose + Material 3（compose-bom 2026.11.01） |
-| 架构 | ViewModel + StateFlow，单向数据流；数据源经 `RatesStore` / `HistoryStore` 接口注入 |
+| 架构 | ViewModel + StateFlow，单向数据流；数据源经 `RatesStore` / `HistoryStore` / `SettingsSource` 接口注入 |
 | AndroidX | core-ktx 1.19.1 / activity-compose 1.13.0 / lifecycle 2.11.1（对齐 compileSdk 37） |
 | 网络 | OkHttp 4.12 |
 | 混淆 | R8（release 开混淆与资源压缩，保留 mapping） |
@@ -96,7 +130,8 @@ app/src/main/java/com/exchangerate/calculator/
 │   ├── RateHistory.kt           # 走势序列：时间序列解析、极值与涨跌统计
 │   ├── HistoryRepository.kt     # 走势缓存（按币种对 + 区间）
 │   ├── RatesRepository.kt       # 网络 + SharedPreferences 缓存，返回数据来源
-│   ├── Settings.kt              # 设置项模型（主题 / 动态取色 / 默认币种对与区间）
+│   ├── RateError.kt             # 请求失败分类（网络 / 服务端 / 解析 / 未知）
+│   ├── Settings.kt              # 设置项模型（主题 / 动态取色 / 默认值 / 行为）
 │   ├── SettingsStore.kt         # 设置持久化，StateFlow 推送给界面
 │   ├── Licenses.kt              # 开源组件清单与许可全文索引
 │   └── Stores.kt                # 数据源接口，便于 ViewModel 单测注入假实现
@@ -104,20 +139,22 @@ app/src/main/java/com/exchangerate/calculator/
     ├── theme/                   # Material 3 主题（配色 / 字体）
     ├── components/CurrencyDropdown.kt
     ├── components/RateChart.kt  # 折线图（Canvas 绘制，纵轴自适应）
+    ├── components/Skeleton.kt   # 结果与走势的加载骨架占位
     ├── WindowWidthClass.kt      # 窗口宽度分级（compact / medium / expanded）
     ├── ConverterScreen.kt       # 换算页（结果 + 内嵌走势卡）
     ├── RatesTableScreen.kt      # 汇率表页
     ├── SettingsScreen.kt        # 设置主页与二级页（默认币种对 / 汇率表基准 / 关于 / 许可）
     ├── TrendSection.kt          # 走势卡：区间切换、折线图与统计（嵌入换算页）
     ├── AmountInput.kt           # 金额输入过滤（纯函数，可单测）
+    ├── ErrorMessages.kt         # 失败类型到界面文案的映射
     └── FormatUtils.kt           # 数字格式化
 
-app/src/test/java/...            # 单元测试（7 个测试类，90 个用例）
+app/src/test/java/...            # 单元测试（7 个测试类，95 个用例）
 ```
 
 ## 构建
 
-需要 **JDK 17+** 与 **2026 年及以后的 Android Studio**（支持 AGP 9.5.2 / Gradle 9.6 / compileSdk 37.2）。旧版本如 Ladybug、Meerkat 会在 Sync 阶段失败，原因是 AGP 9 已内置 Kotlin，且 `compileSdk` 提高了 minor 版本。
+需要 **JDK 17+** 与 **2026 年及以后的 Android Studio**（支持 AGP 9.5.2 / Gradle 9.6 / compileSdk 37.2）。旧版本如 Ladybug、Meerkat 会在 Sync 阶段失败：AGP 9 已内置 Kotlin，且 `compileSdk` 提高了 minor 版本。
 
 用 Android Studio 打开仓库根目录（**根目录即项目根**），等待 Gradle Sync 完成，然后连接设备或启动模拟器运行。
 
@@ -130,20 +167,6 @@ app/src/test/java/...            # 单元测试（7 个测试类，90 个用例�
 ./gradlew testDebugUnitTest    # 运行单元测试
 ```
 
-## 数据与缓存
-
-汇率来自 [Frankfurter API](https://frankfurter.dev/)，即欧洲央行每个工作日约 16:00 CET 发布的参考汇率。
-
-缓存新旧不用固定 TTL 判定，而是比照 **ECB 的实际发布时刻**（工作日 16:00 CET/CEST，周末回退到最近一个工作日）：只要数据已覆盖最近一次发布，就视为最新。
-
-发布时刻只是「应该有新数据」的时间点，接口本身可能滞后几分钟。因此还会交叉校验**数据自身的日期**：抓取时间在发布之后、但数据日期仍是上一交易日的，说明拿到的是发布前的旧值——这类缓存在 20 分钟宽限期内先沿用，超过后判定过期并重新拉取。仓库会返回数据来源（`NETWORK` / `CACHE` / `FALLBACK`），界面据此标注「离线缓存」，不自行猜测。
-
-走势数据同样按「币种对 + 区间」缓存，沿用同一套新鲜度判定，断网时可回看上次结果；5 年区间约 1300 个交易日，缓存只保留最近 8 组「币种对 + 区间」。
-
-自动刷新失败（断网、接口异常、节假日数据未更新）后会冷却 15 分钟，期间切回前台不再重复请求；后台刷新是静默的，不会盖住走势图，也不弹错误提示。
-
-本应用仅供学习与日常换算参考，不构成任何交易依据。
-
 ## 测试
 
 ```bash
@@ -151,7 +174,7 @@ app/src/test/java/...            # 单元测试（7 个测试类，90 个用例�
 # 报告：app/build/reports/tests/testDebugUnitTest/index.html
 ```
 
-全部为纯 JVM 测试，不依赖设备或模拟器（7 个测试类、90 个用例）：
+全部为纯 JVM 测试，不依赖设备或模拟器（7 个测试类、95 个用例）：
 
 | 测试类 | 覆盖点 |
 |--------|--------|
@@ -161,7 +184,7 @@ app/src/test/java/...            # 单元测试（7 个测试类，90 个用例�
 | `FormatUtilsTest` | 千分位、零小数币种（JPY / KRW）、非有限值降级为「—」 |
 | `AmountInputTest` | 字符过滤、仅保留一个小数点、前导小数点不补 0、前导零规范化、长度上限、全角数字、逗号作小数点 / 千分位 |
 | `RateHistoryTest` | 序列解析与排序、缺币种与非法日期跳过、极值并列取舍、变动率边界、30 天 / 1 年 / 5 年区间起始日（含闰年） |
-| `MainViewModelTest` | 初始化加载、同币种短路、切币种 / 区间联动、切区间不清空旧图、刷新失败保留旧序列、失败后 15 分钟冷却、无缓存时错误态自愈、后台静默刷新、汇率表基准独立、输入规范化、状态恢复、跟随开关回写默认对、关闭后保留、默认值同步短路 |
+| `MainViewModelTest` | 初始化加载、同币种短路、切币种 / 区间联动、切区间不清空旧图、刷新失败保留旧序列、失败后 15 分钟冷却、无缓存时错误态自愈、后台静默刷新、汇率表基准独立、输入规范化、状态恢复、跟随开关回写、金额保存与恢复 |
 
 `main` 分支的每次推送与 PR 都会触发 [GitHub Actions](.github/workflows/android.yml)：安装 Android 37.2 SDK → 跑单元测试 → 全量 Android Lint → 构建 debug 与 release（含 R8）→ 上传 APK 与 `mapping.txt`。测试、Lint 或混淆失败则构建失败。
 

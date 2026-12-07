@@ -121,6 +121,11 @@ class MainActivity : ComponentActivity() {
         val current = settingsStore.settings.value
         val previous = lastSettings ?: return
         lastSettings = current
+        // 刚在设置里打开「保存输入金额」：把当前会话的金额立即补记一次，
+        // 否则从设置页直接退出时，主界面不会再收到 onStop
+        if (!previous.rememberAmount && current.rememberAmount) {
+            viewModel.saveAmount()
+        }
         // 跟随换算页：默认值以当前会话为准，把币种对写回设置
         if (current.followConverterPair) {
             viewModel.syncDefaultPairFromConverter()
@@ -137,6 +142,12 @@ class MainActivity : ComponentActivity() {
         if (previous.defaultTableBase != current.defaultTableBase) {
             viewModel.applyDefaultTableBase(current.defaultTableBase)
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // 退出或切到后台时记下当前金额；设置里关闭「保存输入金额」时不写
+        viewModel.saveAmount()
     }
 }
 

@@ -70,6 +70,7 @@ class PageActivity : ComponentActivity() {
                         onThemeModeChange = store::setThemeMode,
                         onDynamicColorChange = store::setDynamicColor,
                         onFollowChange = store::setFollowConverterPair,
+                        onRememberAmountChange = store::setRememberAmount,
                         onRangeChange = store::setDefaultRange,
                         onOpenPair = { open(PageKind.PAIR) },
                         onOpenTableBase = { open(PageKind.TABLE_BASE) },

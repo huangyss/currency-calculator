@@ -28,6 +28,9 @@ class SettingsStore private constructor(context: Context) : SettingsSource {
             themeMode = prefs.getString(KEY_THEME, null).toThemeMode(),
             dynamicColor = prefs.getBoolean(KEY_DYNAMIC_COLOR, true),
             followConverterPair = prefs.getBoolean(KEY_FOLLOW_PAIR, false),
+            rememberAmount = prefs.getBoolean(KEY_REMEMBER_AMOUNT, true),
+            lastAmount = prefs.getString(KEY_LAST_AMOUNT, null)?.takeIf { it.isNotBlank() }
+                ?: DEFAULT_AMOUNT,
             defaultBase = pair.first,
             defaultQuote = pair.second,
             defaultRange = prefs.getString(KEY_RANGE, null).toTrendRange(),
@@ -41,6 +44,8 @@ class SettingsStore private constructor(context: Context) : SettingsSource {
             putString(KEY_THEME, next.themeMode.name)
             putBoolean(KEY_DYNAMIC_COLOR, next.dynamicColor)
             putBoolean(KEY_FOLLOW_PAIR, next.followConverterPair)
+            putBoolean(KEY_REMEMBER_AMOUNT, next.rememberAmount)
+            putString(KEY_LAST_AMOUNT, next.lastAmount)
             putString(KEY_BASE, next.defaultBase)
             putString(KEY_QUOTE, next.defaultQuote)
             putString(KEY_RANGE, next.defaultRange.name)
@@ -55,6 +60,21 @@ class SettingsStore private constructor(context: Context) : SettingsSource {
 
     override fun setFollowConverterPair(enabled: Boolean) =
         update { it.copy(followConverterPair = enabled) }
+
+    override fun setRememberAmount(enabled: Boolean) {
+        // 关闭时清掉上次金额，避免重新打开后恢复一个早已不用的旧值
+        update {
+            if (enabled) it.copy(rememberAmount = true)
+            else it.copy(rememberAmount = false, lastAmount = DEFAULT_AMOUNT)
+        }
+    }
+
+    override fun setLastAmount(amount: String) {
+        if (amount.isBlank()) return
+        val current = _settings.value
+        if (!current.rememberAmount || current.lastAmount == amount) return
+        update { it.copy(lastAmount = amount) }
+    }
 
     override fun setDefaultPair(base: String, quote: String) {
         if (base == quote) return
@@ -82,6 +102,8 @@ class SettingsStore private constructor(context: Context) : SettingsSource {
         private const val KEY_THEME = "theme_mode"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
         private const val KEY_FOLLOW_PAIR = "follow_converter_pair"
+        private const val KEY_REMEMBER_AMOUNT = "remember_amount"
+        private const val KEY_LAST_AMOUNT = "last_amount"
         private const val KEY_BASE = "default_base"
         private const val KEY_QUOTE = "default_quote"
         private const val KEY_RANGE = "default_range"
@@ -89,6 +111,7 @@ class SettingsStore private constructor(context: Context) : SettingsSource {
 
         private const val DEFAULT_BASE = "USD"
         private const val DEFAULT_QUOTE = "CNY"
+        private const val DEFAULT_AMOUNT = "100"
 
         @Volatile
         private var instance: SettingsStore? = null

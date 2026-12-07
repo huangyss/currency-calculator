@@ -98,7 +98,8 @@ class MainViewModel(
 
     private val _converter = MutableStateFlow(
         ConverterState(
-            amountInput = savedState.get<String>(KEY_AMOUNT) ?: DEFAULT_AMOUNT,
+            amountInput = savedState.get<String>(KEY_AMOUNT)
+                ?: if (defaults.rememberAmount) defaults.lastAmount else DEFAULT_AMOUNT,
             fromCode = savedState.get<String>(KEY_FROM) ?: defaults.defaultBase,
             toCode = savedState.get<String>(KEY_TO) ?: defaults.defaultQuote
         )
@@ -213,6 +214,16 @@ class MainViewModel(
             _converter.update { it.copy(amountInput = sanitized) }
             savedState[KEY_AMOUNT] = sanitized
         }
+    }
+
+    /**
+     * 主界面进入后台时由 Activity 调用：把当前金额写进设置。
+     * 不放在 [onAmountChange] 里逐字写盘，输入过程中每敲一个数字都落一次没有意义。
+     */
+    fun saveAmount() {
+        if (!settings.settings.value.rememberAmount) return
+        val amount = _converter.value.amountInput
+        if (amount.isNotBlank()) settings.setLastAmount(amount)
     }
 
     fun onFromChange(code: String) {

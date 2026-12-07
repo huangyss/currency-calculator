@@ -48,6 +48,7 @@
     <string name="settings_title">设置</string>
     <string name="settings_section_appearance">外观</string>
     <string name="settings_section_defaults">默认值</string>
+    <string name="settings_section_behavior">行为</string>
     <string name="settings_theme">深色模式</string>
     <string name="settings_theme_system">跟随系统</string>
     <string name="settings_theme_light">浅色</string>
@@ -58,6 +59,8 @@
     <string name="settings_default_pair">默认币种对</string>
     <string name="settings_follow_pair">跟随换算页</string>
     <string name="settings_follow_pair_desc">换算页换币种时自动记为默认，重启后沿用</string>
+    <string name="settings_remember_amount">保存输入金额</string>
+    <string name="settings_remember_amount_desc">退出应用后保留上次输入的金额</string>
     <string name="settings_default_range">默认走势区间</string>
     <string name="settings_default_table_base">汇率表基准</string>
     <string name="settings_pair_title">默认币种对</string>

@@ -826,7 +826,7 @@
       <li><b>离线能力</b>：汇率缓存到本地（SharedPreferences），以欧洲央行发布时刻判定新旧，断网时回退最近一次数据并标注「离线缓存」</li>
       <li><b>汇率走势</b>：直接嵌在换算页结果下方，币种对跟随上方选择，30 天 / 90 天 / 1 年 / 5 年四档区间；折线图 + 最新价、区间涨跌与极值统计；按「币种对 + 区间」缓存，断网可看上次结果（默认 USD→CNY 一年内走内置快照，其余在线获取）</li>
       <li><b>交互细节</b>：点标题栏回到顶部、一键互换 ⇅、快捷金额 chips、汇率表点选直达换算、下拉搜索式币种选择</li>
-      <li><b>设置</b>：深色模式（跟随系统 / 浅色 / 深色）、动态取色；默认币种对、默认走势区间、汇率表基准；页面之间是系统 Activity 转场（右进左退，下层页移 30%）</li>
+      <li><b>设置</b>：深色模式（跟随系统 / 浅色 / 深色）、动态取色；默认币种对、跟随换算页、默认走势区间、汇率表基准；保存输入金额；页面之间是系统 Activity 转场（右进左退，下层页移 30%）</li>
       <li><b>关于</b>：应用图标与版本、项目主页、开源许可、数据来源；许可以列表呈现，MIT 与 Apache 2.0 全文可逐条查看</li>
       <li><b>平板适配</b>：按窗口宽度三档自适应 —— compact 顶部 Tab 单栏 / medium 侧边导航栏 + 居中限宽 / expanded 平板横屏双栏（换算含走势 + 汇率表并排，独立滚动）</li>
       <li><b>适配</b>：手机 / 平板 / 折叠屏 / 分屏，深浅色主题，Android 9 – 17（API 28–37），满足 Android 17 大屏强制自适应要求</li>
@@ -835,7 +835,7 @@
     <ul>
       <li>完整 Android Studio 工程：<code>CurrencyCalculator/</code></li>
       <li>命令行构建：<code>./gradlew assembleDebug</code></li>
-      <li>可安装 APK：见交付文件 <code>CurrencyCalculator.apk</code></li>
+      <li>可安装 APK：见 <a href="https://github.com/huangyss/currency-calculator/releases/latest" target="_blank">Releases</a></li>
     </ul>
     <div class="tag-row">
       <span class="tag">Material 3</span>
@@ -1284,10 +1284,17 @@ function sanitizeAmount(raw) {
   return text.slice(0, 12);
 }
 
+/* 模拟 APP 的设置项：开启时把当前金额记到本地，下次打开恢复 */
+function persistAmount(v) {
+  if (!settings.rememberAmount) return;
+  try { localStorage.setItem(AMOUNT_KEY, v); } catch (_) { /* 忽略 */ }
+}
+
 $("amountInput").addEventListener("input", (e) => {
   const v = sanitizeAmount(e.target.value);
   e.target.value = v;
   state.amount = v;
+  persistAmount(v);
   renderConvert();
 });
 
@@ -1295,6 +1302,7 @@ document.querySelectorAll("[data-quick]").forEach(btn => {
   btn.addEventListener("click", () => {
     state.amount = btn.dataset.quick;
     $("amountInput").value = state.amount;
+    persistAmount(state.amount);
     renderConvert();
   });
 });
@@ -1328,11 +1336,22 @@ const settings = {
   theme: "system",        // system | light | dark
   dynamicColor: true,
   follow: false,          // 默认币种对是否跟随换算页
+  rememberAmount: true,   // 退出后保留上次输入的金额
   pairBase: "USD",
   pairQuote: "CNY",
   range: 30,
   tableBase: "USD"
 };
+
+/* 预览里用 localStorage 模拟「保存输入金额」：刷新页面后恢复上次金额 */
+const AMOUNT_KEY = "cc-preview-amount";
+try {
+  const savedAmount = settings.rememberAmount ? localStorage.getItem(AMOUNT_KEY) : null;
+  if (savedAmount) {
+    state.amount = savedAmount;
+    $("amountInput").value = savedAmount;
+  }
+} catch (_) { /* file:// 下可能禁用存储，忽略 */ }
 
 const LICENSES = [
   { name: "汇率计算器", license: "MIT License", textId: "licMit" },
@@ -1495,6 +1514,10 @@ function openSettings() {
       <div class="row-divider"></div>
       ${settingRow({ key: "tableBase", title: "汇率表基准", value: settings.tableBase, action: "tableBase", chevron: true })}
     </div>
+    <div class="section-label">行为</div>
+    <div class="setting-group">
+      ${settingRow({ title: "保存输入金额", sub: "退出应用后保留上次输入的金额", action: "remember", trailing: `<span class="switch ${settings.rememberAmount ? "on" : ""}"></span>` })}
+    </div>
     <div style="height:24px"></div>
     <div class="setting-group">
       ${settingRow({ title: "关于", action: "about", chevron: true })}
@@ -1544,6 +1567,15 @@ function openSettings() {
             });
           break;
         case "tableBase": openTableBase(); break;
+        case "remember":
+          settings.rememberAmount = !settings.rememberAmount;
+          btn.querySelector(".switch").classList.toggle("on", settings.rememberAmount);
+          try {
+            if (settings.rememberAmount) localStorage.setItem(AMOUNT_KEY, state.amount);
+            else localStorage.removeItem(AMOUNT_KEY);
+          } catch (_) { /* 存储不可用时仅切换开关 */ }
+          showToast(settings.rememberAmount ? "退出后保留当前金额" : "退出后将重置为 100");
+          break;
         case "about": openAbout(); break;
       }
     });
@@ -1655,7 +1687,7 @@ function openAbout() {
       <div class="app-icon">${SWAP_ICON}</div>
       <div class="about-name">汇率计算器</div>
       <div class="about-tagline">轻量的汇率换算与走势工具</div>
-      <div class="about-version">版本 1.4.0</div>
+      <div class="about-version">版本 1.4.1</div>
     </div>
     <div style="height:24px"></div>
     <div class="setting-group">

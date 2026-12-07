@@ -96,6 +96,16 @@ class MainViewModelTest {
         override fun setFollowConverterPair(enabled: Boolean) =
             _settings.update { it.copy(followConverterPair = enabled) }
 
+        override fun setRememberAmount(enabled: Boolean) =
+            _settings.update {
+                if (enabled) it.copy(rememberAmount = true)
+                else it.copy(rememberAmount = false, lastAmount = "100")
+            }
+
+        override fun setLastAmount(amount: String) {
+            if (amount.isNotBlank()) _settings.update { it.copy(lastAmount = amount) }
+        }
+
         override fun setDefaultPair(base: String, quote: String) {
             if (base != quote) _settings.update { it.copy(defaultBase = base, defaultQuote = quote) }
         }
@@ -149,6 +159,52 @@ class MainViewModelTest {
         assertEquals("HKD", vm.converter.value.toCode)
         assertEquals(TrendRange.QUARTER, vm.trend.value.range)
         assertEquals("GBP", vm.tableBase.value)
+    }
+
+    @Test
+    fun `开启保存金额时冷启动恢复上次金额`() {
+        val vm = viewModel(settings = FakeSettings(AppSettings(lastAmount = "250")))
+
+        assertEquals("250", vm.converter.value.amountInput)
+    }
+
+    @Test
+    fun `关闭保存金额时忽略上次金额`() {
+        val vm = viewModel(
+            settings = FakeSettings(AppSettings(rememberAmount = false, lastAmount = "250"))
+        )
+
+        assertEquals(MainViewModel.DEFAULT_AMOUNT, vm.converter.value.amountInput)
+    }
+
+    @Test
+    fun `保存状态里的金额优先于设置上次金额`() {
+        val saved = SavedStateHandle(mapOf(MainViewModel.KEY_AMOUNT to "42"))
+        val vm = viewModel(savedState = saved, settings = FakeSettings(AppSettings(lastAmount = "250")))
+
+        assertEquals("42", vm.converter.value.amountInput)
+    }
+
+    @Test
+    fun `进入后台时保存当前金额`() {
+        val settings = FakeSettings()
+        val vm = viewModel(settings = settings)
+
+        vm.onAmountChange("88.5")
+        vm.saveAmount()
+
+        assertEquals("88.5", settings.settings.value.lastAmount)
+    }
+
+    @Test
+    fun `关闭保存金额后进入后台不写入`() {
+        val settings = FakeSettings(AppSettings(rememberAmount = false))
+        val vm = viewModel(settings = settings)
+
+        vm.onAmountChange("88.5")
+        vm.saveAmount()
+
+        assertEquals("100", settings.settings.value.lastAmount)
     }
 
     @Test
