@@ -7,7 +7,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * 窗口宽度分级（Material 3 官方断点）：
- * - COMPACT  (< 600dp)  ：手机竖屏 → 顶部 Tab + 单栏
+ * - COMPACT  (< 600dp)  ：手机竖屏 → 底部导航 + 单栏
  * - MEDIUM   (600–840dp)：手机横屏 / 平板竖屏 → 侧边导航栏 + 单栏（内容居中限宽）
  * - EXPANDED (≥ 840dp)  ：平板横屏 / 折叠屏展开 → 双栏（换算 + 汇率表并排）
  *

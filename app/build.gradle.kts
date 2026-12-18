@@ -15,8 +15,8 @@ android {
         applicationId = "com.exchangerate.calculator"
         minSdk = 28
         targetSdk = 37
-        versionCode = 14100
-        versionName = "1.4.1"
+        versionCode = 14200
+        versionName = "1.4.2"
 
         vectorDrawables {
             useSupportLibrary = true

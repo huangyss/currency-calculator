@@ -128,29 +128,36 @@
   .icon-btn.spin svg { animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* TabRow */
-  .tab-row {
-    display: flex;
-    margin: 4px 16px 0;
-    border-bottom: 1px solid var(--outline-variant);
-    position: relative;
+  /* 底部导航：通栏，纯色底 + 细分隔线 */
+  .bottom-nav {
+    display: flex; align-items: center;
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
+    background: var(--surface);
+    border-top: .5px solid var(--outline-variant);
+    padding: 3px 0 14px;
   }
-  .tab {
-    flex: 1; text-align: center;
-    padding: 13px 0 15px;
-    font-size: 14px; font-weight: 600; letter-spacing: .08em;
+  .nav-item {
+    flex: 1; background: none; border: none; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 4px 0;
     color: var(--on-surface-variant);
-    background: none; border: none; cursor: pointer;
-    position: relative;
+    transition: color .18s ease;
   }
-  .tab.active { color: var(--primary); }
-  .tab.active::after {
-    content: ""; position: absolute; left: 18%; right: 18%; bottom: -1px;
-    height: 3px; border-radius: 3px 3px 0 0; background: var(--primary);
+  .nav-item svg { width: 22px; height: 22px; }
+  .nav-indicator {
+    width: 56px; height: 28px; border-radius: 14px;
+    display: grid; place-items: center;
+    transition: background .18s ease;
   }
+  .nav-item.active { color: var(--on-surface); }
+  .nav-item.active .nav-indicator {
+    background: var(--secondary-container);
+    color: var(--on-secondary-container);
+  }
+  .nav-label { font-size: 12px; font-weight: 600; letter-spacing: .02em; }
 
   /* 内容区 */
-  .content { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 16px 16px 24px; }
+  .content { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 16px 16px 96px; }
   .content::-webkit-scrollbar { width: 4px; }
   .content::-webkit-scrollbar-thumb { background: var(--outline-variant); border-radius: 4px; }
 
@@ -337,7 +344,7 @@
 
   /* ---------- 页面栈与设置页 ---------- */
   .screen-body { flex: 1; position: relative; display: flex; flex-direction: column; min-height: 0; }
-  .page-main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .page-main { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
   .page-host { position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
   .page {
     position: absolute; inset: 0;
@@ -562,7 +569,8 @@
   }
   .phone.tablet .phone-screen { height: 700px; border-radius: 22px; }
   /* 平板双栏：走势已并入左栏换算页，右栏固定汇率表，不需要顶部页签 */
-  .tablet .tab-row { display: none; }
+  .tablet .bottom-nav { display: none; }
+  .tablet .content { padding-bottom: 24px; }
   .tablet .content {
     display: flex; flex-direction: row; gap: 0;
     overflow: hidden; padding: 16px;
@@ -664,11 +672,6 @@
         <button class="icon-btn" id="settingsBtn" title="设置">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
         </button>
-      </div>
-
-      <div class="tab-row">
-        <button class="tab active" data-tab="convert">换算</button>
-        <button class="tab" data-tab="rates">汇率表</button>
       </div>
 
       <div class="content">
@@ -803,6 +806,21 @@
         </section>
 
       </div>
+
+      <nav class="bottom-nav" id="bottomNav">
+        <button class="nav-item active" data-tab="convert">
+          <span class="nav-indicator">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3L5 6.99h3V14h2V6.99h3L9 3z"/></svg>
+          </span>
+          <span class="nav-label">换算</span>
+        </button>
+        <button class="nav-item" data-tab="rates">
+          <span class="nav-indicator">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+          </span>
+          <span class="nav-label">汇率表</span>
+        </button>
+      </nav>
       </div><!-- /page-main -->
 
       <div class="page-host" id="pageHost"></div>
@@ -828,7 +846,7 @@
       <li><b>交互细节</b>：点标题栏回到顶部、一键互换 ⇅、快捷金额 chips、汇率表点选直达换算、下拉搜索式币种选择</li>
       <li><b>设置</b>：深色模式（跟随系统 / 浅色 / 深色）、动态取色；默认币种对、跟随换算页、默认走势区间、汇率表基准；保存输入金额；页面之间是系统 Activity 转场（右进左退，下层页移 30%）</li>
       <li><b>关于</b>：应用图标与版本、项目主页、开源许可、数据来源；许可以列表呈现，MIT 与 Apache 2.0 全文可逐条查看</li>
-      <li><b>平板适配</b>：按窗口宽度三档自适应 —— compact 顶部 Tab 单栏 / medium 侧边导航栏 + 居中限宽 / expanded 平板横屏双栏（换算含走势 + 汇率表并排，独立滚动）</li>
+      <li><b>平板适配</b>：按窗口宽度三档自适应 —— compact 底部导航单栏 / medium 侧边导航栏 + 居中限宽 / expanded 平板横屏双栏（换算含走势 + 汇率表并排，独立滚动）</li>
       <li><b>适配</b>：手机 / 平板 / 折叠屏 / 分屏，深浅色主题，Android 9 – 17（API 28–37），满足 Android 17 大屏强制自适应要求</li>
     </ul>
     <h2 style="margin-top:22px">工程交付</h2>
@@ -1223,7 +1241,7 @@ document.addEventListener("click", (e) => {
 let deviceMode = "phone";
 
 function switchTab(name) {
-  document.querySelectorAll(".tab").forEach(t =>
+  document.querySelectorAll(".nav-item").forEach(t =>
     t.classList.toggle("active", t.dataset.tab === name));
   if (deviceMode === "tablet") {
     // 平板双栏：左栏换算（含走势），右栏固定汇率表
@@ -1236,7 +1254,7 @@ function switchTab(name) {
   if (name === "rates") renderRates();
   if (name === "convert" || deviceMode === "tablet") fitResultNum();
 }
-document.querySelectorAll(".tab").forEach(t =>
+document.querySelectorAll(".nav-item").forEach(t =>
   t.addEventListener("click", () => switchTab(t.dataset.tab)));
 
 function setDeviceMode(mode) {
@@ -1244,7 +1262,7 @@ function setDeviceMode(mode) {
   document.querySelector(".phone").classList.toggle("tablet", mode === "tablet");
   document.querySelectorAll(".dev-btn").forEach(b =>
     b.classList.toggle("active", b.dataset.device === mode));
-  const active = document.querySelector(".tab.active").dataset.tab;
+  const active = document.querySelector(".nav-item.active").dataset.tab;
   switchTab(active);
   if (mode === "tablet") renderRates();
   renderTrend();
@@ -1503,6 +1521,7 @@ function openSettings() {
       ${settingRow({ key: "theme", title: "深色模式", value: themeLabel(), action: "theme", chevron: true })}
       <div class="row-divider"></div>
       ${settingRow({ title: "动态取色", sub: "跟随壁纸配色，仅 Android 12 及以上生效", action: "dynamic", trailing: `<span class="switch ${settings.dynamicColor ? "on" : ""}"></span>` })}
+      <div class="row-divider"></div>
     </div>
     <div class="section-label">默认值</div>
     <div class="setting-group">
@@ -1687,7 +1706,7 @@ function openAbout() {
       <div class="app-icon">${SWAP_ICON}</div>
       <div class="about-name">汇率计算器</div>
       <div class="about-tagline">轻量的汇率换算与走势工具</div>
-      <div class="about-version">版本 1.4.1</div>
+      <div class="about-version">版本 1.4.2</div>
     </div>
     <div style="height:24px"></div>
     <div class="setting-group">

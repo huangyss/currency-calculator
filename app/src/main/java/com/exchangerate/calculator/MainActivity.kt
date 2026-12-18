@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,6 +35,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,8 +46,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -56,6 +58,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -303,10 +306,19 @@ private fun MainScaffold(
                     actions = actions
                 )
             }
+        },
+        // 手机竖屏的导航栏放在底部；横屏与平板走侧边栏，不受影响
+        bottomBar = {
+            if (widthClass == WindowWidthClass.COMPACT) {
+                MainBottomBar(
+                    selectedTab = selectedTab,
+                    onSelectTab = onSelectTab
+                )
+            }
         }
     ) { innerPadding ->
         when (widthClass) {
-            // ---------- 手机竖屏：顶部 Tab + 左右横滑 ----------
+            // ---------- 手机竖屏：底部导航 + 左右横滑 ----------
             WindowWidthClass.COMPACT -> {
                 val pagerState = rememberPagerState(initialPage = selectedTab, pageCount = { 2 })
 
@@ -314,42 +326,22 @@ private fun MainScaffold(
                 LaunchedEffect(pagerState.currentPage) {
                     onSelectTab(pagerState.currentPage)
                 }
-                // 点标签，或从汇率表点选币种跳回换算页时，页面跟着走
+                // 点导航项，或从汇率表点选币种跳回换算页时，页面跟着走
                 LaunchedEffect(selectedTab) {
                     if (pagerState.currentPage != selectedTab) {
                         pagerState.animateScrollToPage(selectedTab)
                     }
                 }
 
-                Column(
+                HorizontalPager(
+                    state = pagerState,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                ) {
-                    PrimaryTabRow(selectedTabIndex = selectedTab) {
-                        val labels = listOf(
-                            R.string.tab_convert,
-                            R.string.tab_rates
-                        )
-                        labels.forEachIndexed { index, labelRes ->
-                            Tab(
-                                selected = selectedTab == index,
-                                onClick = { onSelectTab(index) },
-                                text = { Text(stringResource(labelRes)) }
-                            )
-                        }
-                    }
-                    HorizontalDivider(thickness = 0.5.dp)
-
-                    HorizontalPager(
-                        state = pagerState,
-                        // 在 Column 里必须用 weight：fillMaxSize 会按父约束算高度，导致下沿被裁
-                        modifier = Modifier.weight(1f)
-                    ) { page ->
-                        when (page) {
-                            0 -> converterScreen(Modifier.fillMaxSize())
-                            else -> ratesScreen(Modifier.fillMaxSize())
-                        }
+                ) { page ->
+                    when (page) {
+                        0 -> converterScreen(Modifier.fillMaxSize())
+                        else -> ratesScreen(Modifier.fillMaxSize())
                     }
                 }
             }
@@ -464,6 +456,93 @@ private fun MainTopBar(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
             content = actions
+        )
+    }
+}
+
+/**
+ * 手机竖屏的底部导航栏。
+ *
+ * 没有直接用 M3 的 NavigationBar：它固定 80dp 高，竖屏手机上占得偏多。
+ * 这里是 60dp 的紧凑版——图标放在 56×28 的胶囊指示器里，标签在下，
+ * 手势条安全区单独补在栏下，总高比标准矮 20dp。
+ *
+ * 背景用 surface 而不是 surfaceContainer：内置配色没有定义 surfaceContainer，
+ * 回落值带一层偏紫的底色，和青绿主题不搭。
+ */
+@Composable
+private fun MainBottomBar(
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+    ) {
+        HorizontalDivider(thickness = 0.5.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BottomBarItem(
+                selected = selectedTab == 0,
+                onClick = { onSelectTab(0) },
+                iconRes = R.drawable.ic_swap,
+                labelRes = R.string.tab_convert
+            )
+            BottomBarItem(
+                selected = selectedTab == 1,
+                onClick = { onSelectTab(1) },
+                iconRes = R.drawable.ic_list,
+                labelRes = R.string.tab_rates
+            )
+        }
+    }
+}
+
+/** 底部导航的一项：胶囊指示器 + 图标 + 标签，选中时指示器与文字同时提亮 */
+@Composable
+private fun RowScope.BottomBarItem(
+    selected: Boolean,
+    onClick: () -> Unit,
+    @DrawableRes iconRes: Int,
+    @StringRes labelRes: Int
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .width(56.dp)
+                .height(28.dp)
+                .background(
+                    color = if (selected) colors.secondaryContainer else Color.Transparent,
+                    shape = RoundedCornerShape(14.dp)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) colors.onSurface else colors.onSurfaceVariant
         )
     }
 }

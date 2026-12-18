@@ -28,7 +28,7 @@
 
 ## 下载安装
 
-到 [Releases](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新的 `CurrencyCalculator-v1.4.1.apk`，在手机上打开即可安装。要求 **Android 9 及以上**（API 28+），无需联网权限之外的任何授权。
+到 [Releases](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新的 `CurrencyCalculator-v1.4.2.apk`，在手机上打开即可安装。要求 **Android 9 及以上**（API 28+），无需联网权限之外的任何授权。
 
 > [!WARNING]
 > **安装包使用 Android 调试签名，仅供体验，不可用于正式分发。**
@@ -72,7 +72,7 @@ Release 构建开启 R8 混淆与资源压缩，APK 约 2.8 MB，同时产出 `m
 ### 细节
 
 - **点标题栏回到顶部**：主界面与各二级页都支持；平板双栏布局两栏一起回顶
-- **左右横滑**：手机竖屏下，换算页与汇率表之间可直接滑动切换，标签跟随手指；横屏与平板双栏不参与滑动
+- **底部导航**：手机竖屏用底部导航栏切换换算与汇率表，支持左右横滑，选中态跟随手指；横屏与平板改用侧边栏，不占垂直空间
 - **刷新不闪屏**：汇率与走势都保留旧内容，新数据到位后整体替换；后台刷新静默进行，不弹错误提示
 - **加载骨架**：结果与走势首次加载时用骨架占位，避免白屏与布局跳动
 - **关于与许可**：应用图标居中，含版本号、项目主页与数据来源；按组件列出 8 条许可（应用自身 + 7 项依赖），可逐条查看 MIT / Apache 2.0 全文
@@ -83,7 +83,7 @@ Release 构建开启 R8 混淆与资源压缩，APK 约 2.8 MB，同时产出 `m
 
 | 窗口宽度 | 典型场景 | 布局 |
 |----------|----------|------|
-| < 600dp | 手机竖屏 | 顶部 Tab + 单栏 |
+| < 600dp | 手机竖屏 | 底部导航栏 + 单栏 |
 | 600–840dp | 手机横屏、平板竖屏 | 侧边 NavigationRail + 单栏，内容居中限宽 640dp |
 | ≥ 840dp | 平板横屏、折叠屏展开 | 双栏并排：左「换算 + 走势」，右「汇率表」，各自独立滚动 |
 
@@ -120,7 +120,7 @@ Release 构建开启 R8 混淆与资源压缩，APK 约 2.8 MB，同时产出 `m
 
 ```
 app/src/main/java/com/exchangerate/calculator/
-├── MainActivity.kt              # 入口 + 三档自适应布局（Tab / NavRail / 双栏）
+├── MainActivity.kt              # 入口 + 三档自适应布局（底部导航 / NavRail / 双栏）
 ├── PageActivity.kt              # 二级页宿主（设置 / 默认币种对 / 汇率表基准 / 关于 / 许可）
 ├── MainViewModel.kt             # 换算输入与汇率加载状态（刷新去重、来源标记）
 ├── data/
