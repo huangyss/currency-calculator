@@ -4,12 +4,19 @@
 
 ## [1.4.3] - 2026-12-19
 
-这一版是三处细节修复，并跟进 GitHub Actions 运行时升级；界面与数据格式不变。
+这一版修复三处细节问题、按 Material 3 梳理界面，并跟进 GitHub Actions 运行时升级；应用数据格式不变。
 
 ### 🐛 修复
 - **网络请求重试收敛**：仅在网络错误（`IOException`）或 HTTP 5xx 时切换备用域名，HTTP 4xx、解析失败直接返回失败，不再无谓重试
 - **请求异常恢复更稳健**：把阻塞调用包装成挂起函数时，未检查异常也会正确恢复协程，不再依赖同步抛出路径
 - **走势日期口径统一**：走势区间端点日期改用欧洲央行所在时区（`Europe/Berlin`），与缓存新鲜度判定一致，跨时区午夜前后不再偏差一天
+
+### 💄 界面
+- 按 Material 3 补齐完整色板（`surfaceContainer` 各层级、`outlineVariant`、`inverse*` 等），下拉菜单、对话框、分隔线不再回落到默认紫色系
+- 卡片统一 16dp 圆角、16dp 内边距与 `surfaceContainerHigh` 容器色，去掉投影；结果卡改用 `primaryContainer`，换算 / 结果 / 走势三张卡左边缘对齐
+- 手机底部导航改用 `surfaceContainer` 底色并去掉顶部分隔线；快捷金额改用 `SuggestionChip`，标签居中
+- 汇率表列表纳入分组卡片；基准币种下拉去掉重复标题、改用 MD3 浮动标签；设置分组标题与各二级页说明、许可正文对齐到卡片内容起点
+- 字号统一到 MD3 字阶（标题 22sp、正文 16sp、标签 14/12sp 等）；选项对话框单选行补齐 48dp 触控高度与单选语义
 
 ### 🔧 构建
 - GitHub Actions 升级到 Node 24 版本：`actions/checkout@v7`、`actions/setup-java@v6`、`gradle/actions/setup-gradle@v6`、`actions/upload-artifact@v7`，消除两条 Node 20 弃用警告

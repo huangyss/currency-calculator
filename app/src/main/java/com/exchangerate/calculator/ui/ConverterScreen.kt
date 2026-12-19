@@ -20,7 +20,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
@@ -29,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -87,8 +87,9 @@ fun ConverterScreen(
         // ---------- 输入卡片 ----------
         Card(
             modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
             )
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -111,9 +112,15 @@ fun ConverterScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     listOf("100", "500", "1000", "5000").forEach { quick ->
-                        AssistChip(
+                        SuggestionChip(
                             onClick = { onAmountChange(quick) },
-                            label = { Text(quick) },
+                            label = {
+                                Text(
+                                    text = quick,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -203,11 +210,12 @@ fun ConverterScreen(
 private fun ResultSkeleton() {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            containerColor = MaterialTheme.colorScheme.primaryContainer
         )
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             SkeletonLine(56.dp, MaterialTheme.typography.labelLarge)
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.Bottom) {
@@ -217,7 +225,7 @@ private fun ResultSkeleton() {
             }
             SkeletonLine(92.dp, MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(16.dp))
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f))
             Spacer(Modifier.height(16.dp))
             SkeletonLine(56.dp, MaterialTheme.typography.labelLarge)
             Spacer(Modifier.height(4.dp))
@@ -232,6 +240,7 @@ private fun ResultSkeleton() {
 private fun ErrorCard(kind: RateErrorKind, onRetry: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer
         )
@@ -239,7 +248,7 @@ private fun ErrorCard(kind: RateErrorKind, onRetry: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -277,11 +286,12 @@ private fun ResultCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            containerColor = MaterialTheme.colorScheme.primaryContainer
         )
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.label_result),
                 style = MaterialTheme.typography.labelLarge,
@@ -326,7 +336,7 @@ private fun ResultCard(
             )
 
             Spacer(Modifier.height(16.dp))
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f))
             Spacer(Modifier.height(16.dp))
 
             Text(

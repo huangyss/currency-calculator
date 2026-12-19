@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -52,19 +53,17 @@ fun RatesTableScreen(
     val baseCurrency = CurrencyCatalog.find(baseCode)
 
     Column(modifier = modifier.fillMaxSize()) {
-        // 基准币种选择
+        // 基准币种选择：标签由输入框自带（MD3 浮动标签），不再额外加标题
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(16.dp),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            )
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = stringResource(R.string.label_base),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(8.dp))
                 val options = CurrencyCatalog.availableIn(
                     (ratesState as? RatesUiState.Success)?.snapshot?.rates ?: emptyMap()
                 )
@@ -75,7 +74,7 @@ fun RatesTableScreen(
                     onSelected = { onBaseChange(it.code) },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(
                     text = stringResource(
                         R.string.label_table_caption,
@@ -130,22 +129,34 @@ fun RatesTableScreen(
                 val currencies = CurrencyCatalog.availableIn(snapshot.rates)
                     .filter { it.code != baseCode }
 
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    state = listState,
-                    contentPadding = PaddingValues(bottom = 24.dp)
+                Card(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    )
                 ) {
-                    items(currencies, key = { it.code }) { currency ->
-                        val rate = snapshot.rateBetween(baseCode, currency.code)
-                        RateRow(
-                            currency = currency,
-                            rate = rate,
-                            onClick = { onPickTarget(currency.code) }
-                        )
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            thickness = 0.5.dp
-                        )
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        state = listState,
+                        contentPadding = PaddingValues(vertical = 4.dp)
+                    ) {
+                        items(currencies, key = { it.code }) { currency ->
+                            val rate = snapshot.rateBetween(baseCode, currency.code)
+                            RateRow(
+                                currency = currency,
+                                rate = rate,
+                                onClick = { onPickTarget(currency.code) }
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+                        }
                     }
                 }
             }

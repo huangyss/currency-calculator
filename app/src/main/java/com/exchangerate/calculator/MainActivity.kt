@@ -467,8 +467,8 @@ private fun MainTopBar(
  * 这里是 60dp 的紧凑版——图标放在 56×28 的胶囊指示器里，标签在下，
  * 手势条安全区单独补在栏下，总高比标准矮 20dp。
  *
- * 背景用 surface 而不是 surfaceContainer：内置配色没有定义 surfaceContainer，
- * 回落值带一层偏紫的底色，和青绿主题不搭。
+ * 背景用 M3 的 surfaceContainer 容器色，与卡片（surfaceContainerHigh）形成层级，
+ * 因此不再加顶部分隔线。
  */
 @Composable
 private fun MainBottomBar(
@@ -478,10 +478,9 @@ private fun MainBottomBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .windowInsetsPadding(WindowInsets.navigationBars)
     ) {
-        HorizontalDivider(thickness = 0.5.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
