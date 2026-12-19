@@ -28,7 +28,7 @@
 
 ## 下载安装
 
-到 [Releases](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新的 `CurrencyCalculator-v1.4.2.apk`，在手机上打开即可安装。要求 **Android 9 及以上**（API 28+），无需联网权限之外的任何授权。
+到 [Releases](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新的 `CurrencyCalculator-v1.4.3.apk`，在手机上打开即可安装。要求 **Android 9 及以上**（API 28+），无需联网权限之外的任何授权。
 
 > [!WARNING]
 > **安装包使用 Android 调试签名，仅供体验，不可用于正式分发。**
