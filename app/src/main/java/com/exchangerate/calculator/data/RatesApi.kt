@@ -91,10 +91,14 @@ class RatesApi(
         RateSeriesParser.parse(body, quote)
     }
 
-    /** 依次尝试两个域名；协程取消时真正中断连接，取消异常照常透传 */
+    /**
+     * 依次尝试两个域名：
+     * - 仅网络错误（execute 抛 IOException）与 HTTP 5xx 换域名重试；
+     * - HTTP 4xx、响应解析失败等换域名结果相同，直接抛出；
+     * - 协程取消时真正中断连接，取消异常照常透传。
+     */
     private suspend fun <T> request(path: String, parseBody: (String) -> T): T = withContext(Dispatchers.IO) {
         var lastError: Throwable? = null
-        var lastKind = RateErrorKind.UNKNOWN
         for (host in hosts) {
             val call = client.newCall(
                 Request.Builder()
@@ -105,7 +109,11 @@ class RatesApi(
             try {
                 call.await().use { resp ->
                     if (!resp.isSuccessful) {
-                        throw RateException(RateErrorKind.SERVER, "HTTP ${resp.code}")
+                        throw RateException(
+                            RateErrorKind.SERVER,
+                            "HTTP ${resp.code}",
+                            retryable = resp.code >= 500
+                        )
                     }
                     val body = resp.body?.string()
                         ?: throw RateException(RateErrorKind.PARSE, "empty body")
@@ -115,14 +123,23 @@ class RatesApi(
                 // 协程取消不应被当成"换个端点再试一次"的理由
                 throw e
             } catch (e: RateException) {
+                if (!e.retryable) throw e
                 lastError = e
-                lastKind = e.kind
+            } catch (e: IOException) {
+                // 域名解析、连接重置、超时等网络层失败，换另一个域名还有机会
+                lastError = e
             } catch (e: Exception) {
-                lastError = e
-                lastKind = kindOf(e)
+                // 解析失败等其它异常与域名无关，重试没有意义
+                throw RateException(kindOf(e), e.message ?: "request failed", e)
             }
         }
-        throw RateException(lastKind, "all hosts failed", lastError)
+        val last = lastError
+        val kind = when (last) {
+            is RateException -> last.kind
+            is IOException -> kindOf(last)
+            else -> RateErrorKind.UNKNOWN
+        }
+        throw RateException(kind, "all hosts failed", last)
     }
 
     /** 把阻塞的 execute() 包成可取消的挂起调用 */
@@ -134,6 +151,9 @@ class RatesApi(
             if (cont.isActive) cont.resume(response) else response.close()
         } catch (e: IOException) {
             if (cont.isActive) cont.resumeWithException(e)
+        } catch (e: Throwable) {
+            // execute() 的未检查异常同样要恢复 continuation，不能依赖同步抛出
+            if (cont.isActive) cont.resumeWithException(e) else throw e
         }
     }
 

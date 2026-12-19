@@ -63,6 +63,15 @@ class RateFreshnessTest {
         assertEquals(at(2026, 11, 20, 16), RateFreshness.lastPublishInstant(monday))
     }
 
+    @Test
+    fun `走势端点日期统一按欧洲时区`() {
+        // 北京 12-19 00:00 时柏林仍是 12-18 17:00，端点应取 12-18
+        val shanghai = ZonedDateTime.of(2026, 12, 19, 0, 0, 0, 0, ZoneId.of("Asia/Shanghai"))
+        assertEquals(LocalDate.parse("2026-12-18"), RateFreshness.today(shanghai))
+        // 柏林当地 12-19 00:00 返回 12-19
+        assertEquals(LocalDate.parse("2026-12-19"), RateFreshness.today(at(2026, 12, 19, 0)))
+    }
+
     // ---------- 数据日期交叉校验 ----------
 
     @Test

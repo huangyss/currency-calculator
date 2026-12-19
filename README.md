@@ -147,7 +147,7 @@ app/src/main/java/com/exchangerate/calculator/
     ├── ErrorMessages.kt         # 失败类型到界面文案的映射
     └── FormatUtils.kt           # 数字格式化
 
-app/src/test/java/...            # 单元测试（7 个测试类，95 个用例）
+app/src/test/java/...            # 单元测试（8 个测试类，102 个用例）
 ```
 
 ## 构建
@@ -172,13 +172,14 @@ app/src/test/java/...            # 单元测试（7 个测试类，95 个用例�
 # 报告：app/build/reports/tests/testDebugUnitTest/index.html
 ```
 
-全部为纯 JVM 测试，不依赖设备或模拟器（7 个测试类、95 个用例）：
+全部为纯 JVM 测试，不依赖设备或模拟器（8 个测试类、102 个用例）：
 
 | 测试类 | 覆盖点 |
 |--------|--------|
-| `RateFreshnessTest` | 16:00 发布边界、周末回退、整点视为已发布、数据日期交叉校验与 20 分钟宽限期 |
+| `RateFreshnessTest` | 16:00 发布边界、周末回退、整点视为已发布、数据日期交叉校验与 20 分钟宽限期、端点日期统一按欧洲时区 |
 | `RateSnapshotTest` | 交叉汇率推导、缺失币种、任一方向汇率为 0 时返回 `null`、数据日期解析 |
 | `RatesApiParseTest` | 正常响应、缺省 `base`、缺 `rates`、非法 JSON、单个坏值跳过、全部为坏值时按解析失败处理 |
+| `RatesApiRequestTest` | 成功响应只请求一次、HTTP 4xx 不切换域名、HTTP 5xx 换域名重试、网络错误切换下一域名成功、解析失败不重试、未检查异常不挂起 |
 | `FormatUtilsTest` | 千分位、零小数币种（JPY / KRW）、非有限值降级为「—」 |
 | `AmountInputTest` | 字符过滤、仅保留一个小数点、前导小数点不补 0、前导零规范化、长度上限、全角数字、逗号作小数点 / 千分位 |
 | `RateHistoryTest` | 序列解析与排序、缺币种与非法日期跳过、极值并列取舍、变动率边界、30 天 / 1 年 / 5 年区间起始日（含闰年） |

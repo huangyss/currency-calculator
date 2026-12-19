@@ -33,6 +33,13 @@ object RateFreshness {
     private const val GRACE_MINUTES = 20L
 
     /**
+     * 当前日期，统一按欧洲央行所在时区（Europe/Berlin）计算。
+     * 走势查询的区间端点也应用它，避免与 [isFresh] 的发布时刻判定口径不一致。
+     */
+    fun today(now: ZonedDateTime = ZonedDateTime.now(ECB_ZONE)): LocalDate =
+        now.withZoneSameInstant(ECB_ZONE).toLocalDate()
+
+    /**
      * 最近一次已经发生的发布时刻。
      * 例：周一 10:00 → 上周五 16:00；周一 17:00 → 本周一 16:00；周六任意时刻 → 周五 16:00。
      */

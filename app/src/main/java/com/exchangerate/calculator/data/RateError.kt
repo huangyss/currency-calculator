@@ -22,5 +22,7 @@ enum class RateErrorKind {
 class RateException(
     val kind: RateErrorKind,
     message: String = "rate request failed",
-    cause: Throwable? = null
+    cause: Throwable? = null,
+    /** 换一个端点重试是否有意义；默认不重试 */
+    val retryable: Boolean = false
 ) : Exception(message, cause)

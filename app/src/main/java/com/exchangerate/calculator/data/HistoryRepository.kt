@@ -41,7 +41,7 @@ class HistoryRepository(context: Context) : HistoryStore {
             }
         }
         try {
-            val end = LocalDate.now()
+            val end = RateFreshness.today()
             val series = api.fetchTimeSeries(base, quote, range.startFrom(end), end)
             save(key, series)
             HistoryResult(series, RateSource.NETWORK)
