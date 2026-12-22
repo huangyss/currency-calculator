@@ -18,10 +18,6 @@
 |:---:|:---:|
 | ![汇率表](docs/screenshots/phone-rates.png) | ![深色模式](docs/screenshots/phone-dark.png) |
 
-| 设置 | 关于 |
-|:---:|:---:|
-| ![设置](docs/screenshots/phone-settings.png) | ![关于](docs/screenshots/phone-about.png) |
-
 | 平板 · 双栏 | 平板 · 走势 |
 |:---:|:---:|
 | ![平板双栏](docs/screenshots/tablet-twopane.png) | ![平板走势](docs/screenshots/tablet-trend.png) |
