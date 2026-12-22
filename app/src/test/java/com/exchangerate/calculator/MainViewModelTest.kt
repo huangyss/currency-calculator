@@ -516,15 +516,87 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `跟随开启时进入主界面以当前币种对覆盖默认值`() {
-        val settings = FakeSettings(AppSettings(followConverterPair = true))
-        val vm = viewModel(settings = settings)
+    fun `设置里改默认币种对立即同步换算页与走势`() {
+        val history = FakeHistoryStore()
+        val settings = FakeSettings()
+        val vm = viewModel(history = history, settings = settings)
+
         settings.setDefaultPair("EUR", "JPY")
 
-        vm.syncDefaultPairFromConverter()
+        assertEquals("EUR", vm.converter.value.fromCode)
+        assertEquals("JPY", vm.converter.value.toCode)
+        assertEquals("EUR", vm.trend.value.base)
+        assertEquals("JPY", vm.trend.value.quote)
+        assertTrue(history.calls.any { it.startsWith("EUR/JPY/") })
+    }
 
+    @Test
+    fun `设置里改默认走势区间立即生效`() {
+        val settings = FakeSettings()
+        val vm = viewModel(settings = settings)
+
+        settings.setDefaultRange(TrendRange.YEAR)
+
+        assertEquals(TrendRange.YEAR, vm.trend.value.range)
+    }
+
+    @Test
+    fun `设置里改汇率表基准立即生效`() {
+        val settings = FakeSettings()
+        val vm = viewModel(settings = settings)
+
+        settings.setDefaultTableBase("EUR")
+
+        assertEquals("EUR", vm.tableBase.value)
+    }
+
+    @Test
+    fun `开启跟随后立即把当前换算页币种对写为默认值`() {
+        val settings = FakeSettings(AppSettings(followConverterPair = false))
+        val vm = viewModel(settings = settings)
+        vm.onFromChange("EUR")
+        vm.onToChange("JPY")
+
+        settings.setFollowConverterPair(true)
+
+        assertEquals("EUR", settings.settings.value.defaultBase)
+        assertEquals("JPY", settings.settings.value.defaultQuote)
+    }
+
+    @Test
+    fun `跟随开启时设置里改默认币种对不会覆盖当前换算页`() {
+        val settings = FakeSettings(AppSettings(followConverterPair = true))
+        val vm = viewModel(settings = settings)
+
+        settings.setDefaultPair("EUR", "JPY")
+
+        assertEquals("USD", vm.converter.value.fromCode)
+        assertEquals("CNY", vm.converter.value.toCode)
         assertEquals("USD", settings.settings.value.defaultBase)
         assertEquals("CNY", settings.settings.value.defaultQuote)
+    }
+
+    @Test
+    fun `跟随开启时改其他默认值仍立即生效`() {
+        val settings = FakeSettings(AppSettings(followConverterPair = true))
+        val vm = viewModel(settings = settings)
+
+        settings.setDefaultRange(TrendRange.YEAR)
+        settings.setDefaultTableBase("EUR")
+
+        assertEquals(TrendRange.YEAR, vm.trend.value.range)
+        assertEquals("EUR", vm.tableBase.value)
+    }
+
+    @Test
+    fun `设置里重新开启保存输入金额时立即记录当前金额`() {
+        val settings = FakeSettings(AppSettings(rememberAmount = false))
+        val vm = viewModel(settings = settings)
+        vm.onAmountChange("250")
+
+        settings.setRememberAmount(true)
+
+        assertEquals("250", settings.settings.value.lastAmount)
     }
 
     @Test

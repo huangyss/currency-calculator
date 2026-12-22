@@ -58,20 +58,17 @@ internal object SharedHttp {
     }
 }
 
+/** Frankfurter 官方接口地址（旧域名 api.frankfurter.app 会把 /v1/... 重定向成 /v1/v1/...，不可作为备用入口） */
+private const val API_BASE_URL = "https://api.frankfurter.dev"
+
 /**
  * 汇率 API：Frankfurter（欧洲央行每日参考汇率，免费无需密钥）
  *
- * 两个域名属于同一服务的新旧地址（旧域名 301 跳转到新域名），
- * 这里依次尝试只是为了避免单一入口故障，不构成互为备份的两套数据源。
+ * 仅使用官方单域名；失败直接返回对应错误类型，由界面提示重试。
  */
 class RatesApi(
     private val client: OkHttpClient = SharedHttp.client
 ) {
-
-    private val hosts = listOf(
-        "https://api.frankfurter.dev",
-        "https://api.frankfurter.app"
-    )
 
     suspend fun fetchUsdRates(): RateSnapshot = request("/v1/latest?base=USD") { body ->
         parse(body)
@@ -92,54 +89,35 @@ class RatesApi(
     }
 
     /**
-     * 依次尝试两个域名：
-     * - 仅网络错误（execute 抛 IOException）与 HTTP 5xx 换域名重试；
-     * - HTTP 4xx、响应解析失败等换域名结果相同，直接抛出；
+     * 单次请求：
+     * - HTTP 非 2xx 归为 SERVER，响应解析失败归为 PARSE，网络层异常归为 NETWORK；
      * - 协程取消时真正中断连接，取消异常照常透传。
      */
     private suspend fun <T> request(path: String, parseBody: (String) -> T): T = withContext(Dispatchers.IO) {
-        var lastError: Throwable? = null
-        for (host in hosts) {
-            val call = client.newCall(
-                Request.Builder()
-                    .url(host + path)
-                    .header("Accept", "application/json")
-                    .build()
-            )
-            try {
-                call.await().use { resp ->
-                    if (!resp.isSuccessful) {
-                        throw RateException(
-                            RateErrorKind.SERVER,
-                            "HTTP ${resp.code}",
-                            retryable = resp.code >= 500
-                        )
-                    }
-                    val body = resp.body?.string()
-                        ?: throw RateException(RateErrorKind.PARSE, "empty body")
-                    return@withContext parseBody(body)
+        val call = client.newCall(
+            Request.Builder()
+                .url(API_BASE_URL + path)
+                .header("Accept", "application/json")
+                .build()
+        )
+        try {
+            call.await().use { resp ->
+                if (!resp.isSuccessful) {
+                    throw RateException(RateErrorKind.SERVER, "HTTP ${resp.code}")
                 }
-            } catch (e: CancellationException) {
-                // 协程取消不应被当成"换个端点再试一次"的理由
-                throw e
-            } catch (e: RateException) {
-                if (!e.retryable) throw e
-                lastError = e
-            } catch (e: IOException) {
-                // 域名解析、连接重置、超时等网络层失败，换另一个域名还有机会
-                lastError = e
-            } catch (e: Exception) {
-                // 解析失败等其它异常与域名无关，重试没有意义
-                throw RateException(kindOf(e), e.message ?: "request failed", e)
+                val body = resp.body?.string()
+                    ?: throw RateException(RateErrorKind.PARSE, "empty body")
+                parseBody(body)
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RateException) {
+            throw e
+        } catch (e: IOException) {
+            throw RateException(kindOf(e), e.message ?: "network failed", e)
+        } catch (e: Exception) {
+            throw RateException(kindOf(e), e.message ?: "request failed", e)
         }
-        val last = lastError
-        val kind = when (last) {
-            is RateException -> last.kind
-            is IOException -> kindOf(last)
-            else -> RateErrorKind.UNKNOWN
-        }
-        throw RateException(kind, "all hosts failed", last)
     }
 
     /** 把阻塞的 execute() 包成可取消的挂起调用 */

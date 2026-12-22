@@ -8,14 +8,12 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
+import java.net.ConnectException
 
 /**
- * 请求层：重试边界（只对网络错误与 HTTP 5xx 换域名）与失败路径的协程恢复
+ * 请求层：单域名请求、错误分类（网络 / 服务端 / 解析 / 未知）与失败路径的协程恢复
  */
 class RatesApiRequestTest {
 
@@ -43,6 +41,17 @@ class RatesApiRequestTest {
         return RatesApi(client) to calls
     }
 
+    private suspend fun rateError(api: RatesApi): RateException {
+        val e = try {
+            api.fetchUsdRates()
+            null
+        } catch (e: RateException) {
+            e
+        }
+        assertNotNull(e)
+        return e!!
+    }
+
     @Test
     fun `成功响应正常解析且只请求一次`() = runBlocking {
         val (api, calls) = api { respond(it, 200) }
@@ -55,65 +64,44 @@ class RatesApiRequestTest {
     }
 
     @Test
-    fun `HTTP 4xx 直接失败不切换域名`() = runBlocking {
+    fun `HTTP 4xx 直接失败且不重试`() = runBlocking {
         val (api, calls) = api { respond(it, 404, """{"message":"not found"}""") }
 
-        val e = try {
-            api.fetchUsdRates()
-            null
-        } catch (e: RateException) {
-            e
-        }
+        val e = rateError(api)
 
-        assertNotNull(e)
-        assertEquals(RateErrorKind.SERVER, e!!.kind)
-        assertFalse(e.retryable)
+        assertEquals(RateErrorKind.SERVER, e.kind)
+        assertEquals("HTTP 404", e.message)
         assertEquals(listOf("api.frankfurter.dev"), calls)
     }
 
     @Test
-    fun `HTTP 5xx 会切换域名重试`() = runBlocking {
+    fun `HTTP 5xx 直接失败且不重试`() = runBlocking {
         val (api, calls) = api { respond(it, 502, "bad gateway") }
 
-        val e = try {
-            api.fetchUsdRates()
-            null
-        } catch (e: RateException) {
-            e
-        }
+        val e = rateError(api)
 
-        assertNotNull(e)
-        assertEquals(RateErrorKind.SERVER, e!!.kind)
-        assertEquals("all hosts failed", e.message)
-        assertEquals(listOf("api.frankfurter.dev", "api.frankfurter.app"), calls)
+        assertEquals(RateErrorKind.SERVER, e.kind)
+        assertEquals("HTTP 502", e.message)
+        assertEquals(listOf("api.frankfurter.dev"), calls)
     }
 
     @Test
-    fun `网络错误切换下一个域名并成功`() = runBlocking {
-        val (api, calls) = api { request ->
-            if (request.url.host == "api.frankfurter.dev") throw IOException("connection reset")
-            respond(request, 200)
-        }
+    fun `网络错误归为网络问题且不重试`() = runBlocking {
+        val (api, calls) = api { throw ConnectException("connection refused") }
 
-        val snapshot = api.fetchUsdRates()
+        val e = rateError(api)
 
-        assertEquals("USD", snapshot.base)
-        assertEquals(listOf("api.frankfurter.dev", "api.frankfurter.app"), calls)
+        assertEquals(RateErrorKind.NETWORK, e.kind)
+        assertEquals(listOf("api.frankfurter.dev"), calls)
     }
 
     @Test
-    fun `响应解析失败不切换域名`() = runBlocking {
+    fun `响应解析失败归为解析错误`() = runBlocking {
         val (api, calls) = api { respond(it, 200, "<html>oops</html>") }
 
-        val e = try {
-            api.fetchUsdRates()
-            null
-        } catch (e: RateException) {
-            e
-        }
+        val e = rateError(api)
 
-        assertNotNull(e)
-        assertEquals(RateErrorKind.PARSE, e!!.kind)
+        assertEquals(RateErrorKind.PARSE, e.kind)
         assertEquals(listOf("api.frankfurter.dev"), calls)
     }
 
@@ -121,15 +109,9 @@ class RatesApiRequestTest {
     fun `未检查异常也恢复调用方而不挂起`() = runBlocking {
         val (api, calls) = api { throw IllegalStateException("boom") }
 
-        val e = try {
-            api.fetchUsdRates()
-            null
-        } catch (e: RateException) {
-            e
-        }
+        val e = rateError(api)
 
-        assertNotNull(e)
-        assertEquals(RateErrorKind.UNKNOWN, e!!.kind)
-        assertTrue(calls.size == 1)
+        assertEquals(RateErrorKind.UNKNOWN, e.kind)
+        assertEquals(listOf("api.frankfurter.dev"), calls)
     }
 }

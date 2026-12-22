@@ -517,8 +517,8 @@
   .dialog-actions button:active { background: color-mix(in srgb, var(--primary) 12%, transparent); }
 
   /* 默认币种对页 */
-  .pair-body { padding: 4px 20px 16px; }
-  .pair-body .dd-label { background: var(--surface); }
+  .pair-body { padding: 0 16px 16px; }
+  .pair-body.disabled { opacity: .45; pointer-events: none; }
   .pair-body .dropdown { margin-top: 22px; }
   .pair-body .dd-field { padding: 17px 14px; font-size: 15px; }
   .pair-hint { font-size: 13px; line-height: 1.6; color: var(--on-surface-variant); padding: 4px 32px 6px; }
@@ -855,12 +855,12 @@
     <h2>APP 信息</h2>
     <ul>
       <li><b>技术栈</b>：Kotlin 2.4 + Jetpack Compose + Material Design 3（AGP 9.5 内置 Kotlin，支持 Material You 动态取色）</li>
-      <li><b>汇率数据</b>：Frankfurter 开放 API（欧洲央行每个工作日约 16:00 CET 发布的参考汇率），免密钥；新旧两个域名属同一服务</li>
+      <li><b>汇率数据</b>：Frankfurter 开放 API（欧洲央行每个工作日约 16:00 CET 发布的参考汇率），官方单域名，免密钥</li>
       <li><b>币种覆盖</b>：30 种常用货币，含中文名称与货币符号，自动过滤 API 不提供的币种</li>
       <li><b>离线能力</b>：汇率缓存到本地（SharedPreferences），以欧洲央行发布时刻判定新旧，断网时回退最近一次数据并标注「离线缓存」</li>
-      <li><b>汇率走势</b>：直接嵌在换算页结果下方，币种对跟随上方选择，30 天 / 90 天 / 1 年 / 5 年四档区间；折线图 + 最新价、区间涨跌与极值统计；按「币种对 + 区间」缓存，断网可看上次结果（默认 USD→CNY 一年内走内置快照，其余在线获取）</li>
+      <li><b>汇率走势</b>：直接嵌在换算页结果下方，币种对跟随上方选择，30 天 / 90 天 / 1 年 / 5 年四档区间；折线图 + 最新价、区间涨跌（涨红跌绿，随应用主题）与极值统计；按「币种对 + 区间」缓存，断网可看上次结果（默认 USD→CNY 一年内走内置快照，其余在线获取）</li>
       <li><b>交互细节</b>：点标题栏回到顶部、一键互换 ⇅、快捷金额 chips、汇率表点选直达换算、下拉搜索式币种选择</li>
-      <li><b>设置</b>：深色模式（跟随系统 / 浅色 / 深色）、动态取色；默认币种对、跟随换算页、默认走势区间、汇率表基准；保存输入金额；页面之间是系统 Activity 转场（右进左退，下层页移 30%）</li>
+      <li><b>设置</b>：应用主题（跟随系统 / 浅色 / 深色）、动态取色；默认币种对（含跟随换算页）、默认走势区间、汇率表基准；保存输入金额；页面之间是系统 Activity 转场（右进左退，下层页移 30%）</li>
       <li><b>关于</b>：应用图标与版本、项目主页、开源许可、数据来源；许可以列表呈现，MIT 与 Apache 2.0 全文可逐条查看</li>
       <li><b>平板适配</b>：按窗口宽度三档自适应 —— compact 底部导航单栏 / medium 侧边导航栏 + 居中限宽 / expanded 平板横屏双栏（换算含走势 + 汇率表并排，独立滚动）</li>
       <li><b>适配</b>：手机 / 平板 / 折叠屏 / 分屏，深浅色主题，Android 9 – 17（API 28–37），满足 Android 17 大屏强制自适应要求</li>
@@ -1534,16 +1534,14 @@ function openSettings() {
   const el = pageShell("设置", `
     <div class="section-label">外观</div>
     <div class="setting-group">
-      ${settingRow({ key: "theme", title: "深色模式", value: themeLabel(), action: "theme", chevron: true })}
+      ${settingRow({ key: "theme", title: "应用主题", value: themeLabel(), action: "theme", chevron: true })}
       <div class="row-divider"></div>
       ${settingRow({ title: "动态取色", sub: "跟随壁纸配色，仅 Android 12 及以上生效", action: "dynamic", trailing: `<span class="switch ${settings.dynamicColor ? "on" : ""}"></span>` })}
       <div class="row-divider"></div>
     </div>
     <div class="section-label">默认值</div>
     <div class="setting-group">
-      ${settingRow({ key: "pair", title: "默认币种对", value: `${settings.pairBase} → ${settings.pairQuote}`, action: "pair", chevron: true, disabled: settings.follow })}
-      <div class="row-divider"></div>
-      ${settingRow({ key: "follow", title: "跟随换算页", sub: "换算页换币种时自动记为默认，重启后沿用", action: "follow", trailing: `<span class="switch ${settings.follow ? "on" : ""}"></span>` })}
+      ${settingRow({ key: "pair", title: "默认币种对", value: `${settings.pairBase} → ${settings.pairQuote}`, action: "pair", chevron: true })}
       <div class="row-divider"></div>
       ${settingRow({ key: "range", title: "默认走势区间", value: RANGE_LABEL[settings.range], action: "range", chevron: true })}
       <div class="row-divider"></div>
@@ -1564,7 +1562,7 @@ function openSettings() {
     btn.addEventListener("click", () => {
       switch (btn.dataset.action) {
         case "theme":
-          showOptionDialog("深色模式", [["system", "跟随系统"], ["light", "浅色"], ["dark", "深色"]],
+          showOptionDialog("应用主题", [["system", "跟随系统"], ["light", "浅色"], ["dark", "深色"]],
             settings.theme, v => {
               settings.theme = v;
               applyTheme();
@@ -1576,29 +1574,20 @@ function openSettings() {
           btn.querySelector(".switch").classList.toggle("on", settings.dynamicColor);
           showToast("预览固定为青绿配色，真机在 Android 12+ 跟随壁纸");
           break;
-        case "pair":
-          if (settings.follow) return;
-          openPair();
-          break;
-        case "follow": {
-          settings.follow = !settings.follow;
-          btn.querySelector(".switch").classList.toggle("on", settings.follow);
-          if (settings.follow) {
-            settings.pairBase = state.from;
-            settings.pairQuote = state.to;
-            updateSettingValue("pair", `${settings.pairBase} → ${settings.pairQuote}`);
-          }
-          const pairRow = document.querySelector('.page:not([data-leaving]) [data-key="pair"]');
-          if (pairRow) pairRow.classList.toggle("disabled", settings.follow);
-          showToast(settings.follow ? "默认币种对将跟随换算页" : "已恢复手动设置默认币种对");
-          break;
-        }
+        case "pair": openPair(); break;
         case "range":
           showOptionDialog("默认走势区间",
             [[30, "30 天"], [90, "90 天"], [365, "1 年"], [1825, "5 年"]],
             settings.range, v => {
               settings.range = v;
               updateSettingValue("range", RANGE_LABEL[v]);
+              // 默认区间修改后立即应用到当前走势
+              if (state.trend.range !== v) {
+                state.trend.range = v;
+                document.querySelectorAll("#rangeChips .chip").forEach(b =>
+                  b.classList.toggle("selected", Number(b.dataset.range) === v));
+                loadTrend();
+              }
             });
           break;
         case "tableBase": openTableBase(); break;
@@ -1619,23 +1608,29 @@ function openSettings() {
   pushPage(el);
 }
 
-/* 默认币种对：两个下拉，选到同一枚自动对调 */
+/* 默认币种对：跟随换算页开关 + 两个下拉，选到同一枚自动对调 */
 function openPair() {
   let base = settings.pairBase;
   let quote = settings.pairQuote;
 
   const el = pageShell("默认币种对", `
     <div class="pair-hint">打开应用时的换算币种，修改后立即生效</div>
-    <div class="pair-body">
-      <div class="dropdown" id="pairFrom">
-        <div class="dd-label">从</div>
-        <button class="dd-field"><span id="pairFromText"></span>${CHEV_DOWN}</button>
-        <div class="dd-menu"></div>
-      </div>
-      <div class="dropdown" id="pairTo">
-        <div class="dd-label">到</div>
-        <button class="dd-field"><span id="pairToText"></span>${CHEV_DOWN}</button>
-        <div class="dd-menu"></div>
+    <div class="setting-group">
+      ${settingRow({ key: "follow", title: "跟随换算页", sub: "换算页换币种时自动记为默认，重启后沿用", action: "follow", trailing: `<span class="switch ${settings.follow ? "on" : ""}"></span>` })}
+    </div>
+    <div style="height:12px"></div>
+    <div class="setting-group">
+      <div class="pair-body ${settings.follow ? "disabled" : ""}">
+        <div class="dropdown" id="pairFrom">
+          <div class="dd-label">从</div>
+          <button class="dd-field"><span id="pairFromText"></span>${CHEV_DOWN}</button>
+          <div class="dd-menu"></div>
+        </div>
+        <div class="dropdown" id="pairTo">
+          <div class="dd-label">到</div>
+          <button class="dd-field"><span id="pairToText"></span>${CHEV_DOWN}</button>
+          <div class="dd-menu"></div>
+        </div>
       </div>
     </div>`);
 
@@ -1649,6 +1644,7 @@ function openPair() {
     const menu = container.querySelector(".dd-menu");
     field.addEventListener("click", e => {
       e.stopPropagation();
+      if (settings.follow) return;
       const wasOpen = container.classList.contains("open");
       closeAllDD();
       if (wasOpen) return;
@@ -1681,8 +1677,29 @@ function openPair() {
     settings.pairBase = base;
     settings.pairQuote = quote;
     render();
+    // 默认币种对修改后立即应用到当前换算页与走势
+    state.from = base;
+    state.to = quote;
+    renderConvert();
+    loadTrend();
     updateSettingValue("pair", `${base} → ${quote}`);
   }
+
+  const followBtn = el.querySelector('[data-action="follow"]');
+  followBtn.addEventListener("click", () => {
+    settings.follow = !settings.follow;
+    followBtn.querySelector(".switch").classList.toggle("on", settings.follow);
+    if (settings.follow) {
+      base = state.from;
+      quote = state.to;
+      settings.pairBase = base;
+      settings.pairQuote = quote;
+      render();
+      updateSettingValue("pair", `${base} → ${quote}`);
+    }
+    el.querySelector(".pair-body").classList.toggle("disabled", settings.follow);
+    showToast(settings.follow ? "默认币种对将跟随换算页" : "已恢复手动设置默认币种对");
+  });
 
   render();
   pushPage(el);
@@ -1722,7 +1739,7 @@ function openAbout() {
       <div class="app-icon">${SWAP_ICON}</div>
       <div class="about-name">汇率计算器</div>
       <div class="about-tagline">轻量的汇率换算与走势工具</div>
-      <div class="about-version">版本 1.4.3</div>
+      <div class="about-version">版本 1.4.4</div>
     </div>
     <div style="height:24px"></div>
     <div class="setting-group">

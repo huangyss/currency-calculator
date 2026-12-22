@@ -85,7 +85,6 @@ fun SettingsScreen(
     settings: AppSettings,
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
-    onFollowChange: (Boolean) -> Unit,
     onRememberAmountChange: (Boolean) -> Unit,
     onRangeChange: (TrendRange) -> Unit,
     onOpenPair: () -> Unit,
@@ -132,22 +131,9 @@ fun SettingsScreen(
             SettingRow(
                 title = stringResource(R.string.settings_default_pair),
                 value = "${settings.defaultBase} → ${settings.defaultQuote}",
-                // 跟随时这一行由换算页决定，手动入口随之失效
-                enabled = !settings.followConverterPair,
-                showChevron = !settings.followConverterPair,
-                onClick = if (settings.followConverterPair) null else onOpenPair
+                showChevron = true,
+                onClick = onOpenPair
             )
-            RowDivider()
-
-            SettingRow(
-                title = stringResource(R.string.settings_follow_pair),
-                subtitle = stringResource(R.string.settings_follow_pair_desc)
-            ) {
-                Switch(
-                    checked = settings.followConverterPair,
-                    onCheckedChange = onFollowChange
-                )
-            }
             RowDivider()
 
             SettingRow(
@@ -219,11 +205,13 @@ fun SettingsScreen(
     }
 }
 
-/** 默认币种对：两个下拉，选到同一枚时自动对调 */
+/** 默认币种对：跟随换算页开关 + 两个下拉，选到同一枚时自动对调 */
 @Composable
 fun DefaultPairScreen(
     base: String,
     quote: String,
+    follow: Boolean,
+    onFollowChange: (Boolean) -> Unit,
     onApply: (String, String) -> Unit,
     onBack: () -> Unit
 ) {
@@ -236,6 +224,20 @@ fun DefaultPairScreen(
         )
 
         SettingGroup {
+            SettingRow(
+                title = stringResource(R.string.settings_follow_pair),
+                subtitle = stringResource(R.string.settings_follow_pair_desc)
+            ) {
+                Switch(
+                    checked = follow,
+                    onCheckedChange = onFollowChange
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        SettingGroup {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -244,6 +246,7 @@ fun DefaultPairScreen(
                     label = stringResource(R.string.label_from),
                     selected = CurrencyCatalog.find(base),
                     options = CurrencyCatalog.all,
+                    enabled = !follow,
                     onSelected = { picked ->
                         if (picked.code == quote) onApply(picked.code, base) else onApply(picked.code, quote)
                     }
@@ -252,6 +255,7 @@ fun DefaultPairScreen(
                     label = stringResource(R.string.label_to),
                     selected = CurrencyCatalog.find(quote),
                     options = CurrencyCatalog.all,
+                    enabled = !follow,
                     onSelected = { picked ->
                         if (picked.code == base) onApply(quote, picked.code) else onApply(base, picked.code)
                     }

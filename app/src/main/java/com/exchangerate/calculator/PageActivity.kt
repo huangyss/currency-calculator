@@ -69,7 +69,6 @@ class PageActivity : ComponentActivity() {
                         settings = settings,
                         onThemeModeChange = store::setThemeMode,
                         onDynamicColorChange = store::setDynamicColor,
-                        onFollowChange = store::setFollowConverterPair,
                         onRememberAmountChange = store::setRememberAmount,
                         onRangeChange = store::setDefaultRange,
                         onOpenPair = { open(PageKind.PAIR) },
@@ -81,6 +80,8 @@ class PageActivity : ComponentActivity() {
                     PageKind.PAIR -> DefaultPairScreen(
                         base = settings.defaultBase,
                         quote = settings.defaultQuote,
+                        follow = settings.followConverterPair,
+                        onFollowChange = store::setFollowConverterPair,
                         onApply = store::setDefaultPair,
                         onBack = { finish() }
                     )

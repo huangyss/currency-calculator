@@ -67,7 +67,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.exchangerate.calculator.data.AppSettings
 import com.exchangerate.calculator.data.SettingsStore
 import com.exchangerate.calculator.data.ThemeMode
 import com.exchangerate.calculator.data.TrendRange
@@ -85,13 +84,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private lateinit var settingsStore: SettingsStore
-    private var lastSettings: AppSettings? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         settingsStore = SettingsStore.get(applicationContext)
-        lastSettings = settingsStore.settings.value
 
         setContent {
             val settings by settingsStore.settings.collectAsStateWithLifecycle()
@@ -112,38 +109,6 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             }
-        }
-    }
-
-    /**
-     * 设置页是独立 Activity，改完默认值返回主界面时在这里同步。
-     * 只应用真正变化过的项——否则用户在主界面手动选的币种会被设置里的默认值覆盖。
-     */
-    override fun onResume() {
-        super.onResume()
-        val current = settingsStore.settings.value
-        val previous = lastSettings ?: return
-        lastSettings = current
-        // 刚在设置里打开「保存输入金额」：把当前会话的金额立即补记一次，
-        // 否则从设置页直接退出时，主界面不会再收到 onStop
-        if (!previous.rememberAmount && current.rememberAmount) {
-            viewModel.saveAmount()
-        }
-        // 跟随换算页：默认值以当前会话为准，把币种对写回设置
-        if (current.followConverterPair) {
-            viewModel.syncDefaultPairFromConverter()
-            return
-        }
-        if (previous.defaultBase != current.defaultBase ||
-            previous.defaultQuote != current.defaultQuote
-        ) {
-            viewModel.applyDefaultPair(current.defaultBase, current.defaultQuote)
-        }
-        if (previous.defaultRange != current.defaultRange) {
-            viewModel.applyDefaultRange(current.defaultRange)
-        }
-        if (previous.defaultTableBase != current.defaultTableBase) {
-            viewModel.applyDefaultTableBase(current.defaultTableBase)
         }
     }
 

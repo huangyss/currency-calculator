@@ -8,6 +8,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.exchangerate.calculator.data.AppSettings
 import com.exchangerate.calculator.data.HistoryRepository
 import com.exchangerate.calculator.data.HistoryStore
 import com.exchangerate.calculator.data.RateErrorKind
@@ -27,6 +28,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -77,6 +79,25 @@ data class TrendState(
         get() = series != null && loadedKey != null && loadedKey != key
 }
 
+/** 需要同步到当前会话的设置项快照，用来分辨设置流里「哪一项真的变了」 */
+private data class ObservedSettings(
+    val defaultBase: String,
+    val defaultQuote: String,
+    val defaultRange: TrendRange,
+    val defaultTableBase: String,
+    val followConverterPair: Boolean,
+    val rememberAmount: Boolean
+) {
+    constructor(s: AppSettings) : this(
+        s.defaultBase,
+        s.defaultQuote,
+        s.defaultRange,
+        s.defaultTableBase,
+        s.followConverterPair,
+        s.rememberAmount
+    )
+}
+
 /**
  * 主界面 ViewModel：持有换算输入与汇率数据，负责拉取/缓存/互换逻辑。
  *
@@ -90,8 +111,11 @@ class MainViewModel(
     private val settings: SettingsSource
 ) : ViewModel() {
 
-    /** 启动时的用户默认值；设置页改动后由界面调用 applyDefault* 同步到当前会话 */
+    /** 启动时的用户默认值；之后设置页的改动由设置流监听同步到当前会话 */
     private val defaults = settings.settings.value
+
+    /** 上一次已同步的设置快照，只在某项真的变化时才应用到当前会话 */
+    private var observed = ObservedSettings(defaults)
 
     private val _uiState = MutableStateFlow<RatesUiState>(RatesUiState.Loading)
     val uiState: StateFlow<RatesUiState> = _uiState.asStateFlow()
@@ -139,8 +163,46 @@ class MainViewModel(
     private var trendSeq = 0
 
     init {
+        viewModelScope.launch {
+            // 设置页的改动（包括分屏同时可见时）立即应用到当前会话，不依赖返回主界面的回调
+            settings.settings.collect { onSettingsChanged(it) }
+        }
         refresh(force = false)
         syncTrendWithConverter()
+    }
+
+    /**
+     * 设置流每次变化时同步到当前会话：
+     * - 默认币种对 / 默认走势区间 / 汇率表基准 变化立即应用；
+     * - 「跟随换算页」开启时反过来以换算页为准，把当前币种对写回默认值；
+     * - 重新开启「保存输入金额」时把当前输入金额立即补记一次，避免从设置页退出时丢失。
+     */
+    private fun onSettingsChanged(current: AppSettings) {
+        val previous = observed
+        observed = ObservedSettings(current)
+
+        if (current.followConverterPair) {
+            val converter = _converter.value
+            if (converter.fromCode != converter.toCode &&
+                (current.defaultBase != converter.fromCode || current.defaultQuote != converter.toCode)
+            ) {
+                settings.setDefaultPair(converter.fromCode, converter.toCode)
+            }
+        } else if (previous.defaultBase != current.defaultBase ||
+            previous.defaultQuote != current.defaultQuote
+        ) {
+            applyDefaultPair(current.defaultBase, current.defaultQuote)
+        }
+
+        if (previous.defaultRange != current.defaultRange) {
+            applyDefaultRange(current.defaultRange)
+        }
+        if (previous.defaultTableBase != current.defaultTableBase) {
+            applyDefaultTableBase(current.defaultTableBase)
+        }
+        if (!previous.rememberAmount && current.rememberAmount) {
+            saveAmount()
+        }
     }
 
     /**
@@ -260,12 +322,6 @@ class MainViewModel(
         settings.setDefaultPair(current.fromCode, current.toCode)
     }
 
-    /** 跟随开启时进入主界面：以当前会话为准，把币种对写回默认值 */
-    fun syncDefaultPairFromConverter() {
-        val current = _converter.value
-        settings.setDefaultPair(current.fromCode, current.toCode)
-    }
-
     /** 汇率表切换基准：只改表格自己的状态，不影响换算页与走势 */
     fun onTableBaseChange(code: String) {
         _tableBase.value = code
@@ -273,8 +329,8 @@ class MainViewModel(
     }
 
     // ---------------- 设置页的默认值 ----------------
-    // 改默认值后立即应用到当前会话，用户返回主界面就能看到效果；
-    // 平时在换算页手动改币种不会反向写入设置，默认值只由设置页决定。
+    // 由 onSettingsChanged 在设置变化时立即调用；平时在换算页手动改币种不会反向写入设置，
+    // 只有「跟随换算页」开启时才反过来由换算页决定默认值。
 
     fun applyDefaultPair(base: String, quote: String) {
         if (base == quote) return

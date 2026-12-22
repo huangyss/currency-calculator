@@ -4,7 +4,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +45,7 @@ import com.exchangerate.calculator.data.Currency
 import com.exchangerate.calculator.data.RateErrorKind
 import com.exchangerate.calculator.data.RateSeries
 import com.exchangerate.calculator.data.TrendRange
+import com.exchangerate.calculator.ui.theme.isDarkSurface
 import com.exchangerate.calculator.ui.components.ChartAxisLabels
 import com.exchangerate.calculator.ui.components.RateChart
 import com.exchangerate.calculator.ui.components.SkeletonBox
@@ -303,7 +303,8 @@ private fun TrendRefreshError(kind: RateErrorKind, onRetry: () -> Unit) {
 
 @Composable
 private fun TrendStats(series: RateSeries) {
-    val dark = isSystemInDarkTheme()
+    // 涨跌配色随应用主题（而非系统深浅）：应用主题固定浅色 / 深色时视觉保持一致
+    val dark = MaterialTheme.colorScheme.isDarkSurface()
     val upColor = if (dark) Color(0xFFEF9A9A) else Color(0xFFC62828)
     val downColor = if (dark) Color(0xFFA5D6A7) else Color(0xFF2E7D32)
     val ratio = series.changeRatio

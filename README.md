@@ -28,7 +28,7 @@
 
 ## 下载安装
 
-到 [Releases](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新的 `CurrencyCalculator-v1.4.3.apk`，在手机上打开即可安装。要求 **Android 9 及以上**（API 28+），无需联网权限之外的任何授权。
+到 [Releases](https://github.com/huangyss/currency-calculator/releases/latest) 下载最新的 `CurrencyCalculator-v1.4.4.apk`，在手机上打开即可安装。要求 **Android 9 及以上**（API 28+），无需联网权限之外的任何授权。
 
 > [!WARNING]
 > **安装包使用 Android 调试签名，仅供体验，不可用于正式分发。**
@@ -56,16 +56,16 @@ Release 构建开启 R8 混淆与资源压缩，APK 约 2.8 MB，同时产出 `m
 
 - 折线图嵌在换算结果下方，币种对跟随上方选择
 - **四档区间**：30 天 / 90 天 / 1 年 / 5 年
-- 最新价、区间涨跌、区间最高 / 最低，一并给出对应日期
+- 最新价、区间涨跌（红涨绿跌，配色随应用主题而非系统）、区间最高 / 最低，一并给出对应日期
 - 切换区间时旧图淡化并盖一层遮罩，新数据到达后整体替换，卡片高度不跳
 - 走势按「币种对 + 区间」缓存，断网时可回看上次结果
 
 ### 设置与个性化
 
-- **深色模式**：跟随系统 / 浅色 / 深色三档，修改立即生效
+- **应用主题**：跟随系统 / 浅色 / 深色三档，修改立即生效
 - **动态取色**：Android 12+ 跟随壁纸配色
-- **默认值**：默认币种对、默认走势区间、汇率表默认基准
-- **跟随换算页**：开启后，换算页每次切换或互换币种都会记为默认对，下次启动沿用
+- **默认值**：默认币种对、默认走势区间、汇率表默认基准；修改立即应用到当前界面，无需重启
+- **跟随换算页**：位于「默认币种对」页，开启后换算页每次切换或互换币种都会记为默认对，下次启动沿用
 - **保存输入金额**：默认开启，离开应用时记下当前金额，冷启动恢复；关闭后不再写入，并清除已保存的值
 - 设置与子页面由独立 Activity 承载，进出使用**系统 Activity 转场**，与系统设置一致
 
@@ -91,7 +91,7 @@ Release 构建开启 R8 混淆与资源压缩，APK 约 2.8 MB，同时产出 `m
 
 ## 数据与缓存
 
-汇率来自 [Frankfurter API](https://frankfurter.dev/)，即欧洲央行每个工作日约 16:00 CET 发布的参考汇率。
+汇率来自 [Frankfurter API](https://frankfurter.dev/)（官方接口为 `api.frankfurter.dev` 单域名），即欧洲央行每个工作日约 16:00 CET 发布的参考汇率。
 
 缓存新旧不用固定 TTL 判定，而是比照 **ECB 的实际发布时刻**（工作日 16:00 CET/CEST，周末回退到最近一个工作日）：只要数据已覆盖最近一次发布，就视为最新。
 
@@ -147,7 +147,7 @@ app/src/main/java/com/exchangerate/calculator/
     ├── ErrorMessages.kt         # 失败类型到界面文案的映射
     └── FormatUtils.kt           # 数字格式化
 
-app/src/test/java/...            # 单元测试（8 个测试类，102 个用例）
+app/src/test/java/...            # 单元测试（9 个测试类，110 个用例）
 ```
 
 ## 构建
@@ -172,18 +172,19 @@ app/src/test/java/...            # 单元测试（8 个测试类，102 个用例
 # 报告：app/build/reports/tests/testDebugUnitTest/index.html
 ```
 
-全部为纯 JVM 测试，不依赖设备或模拟器（8 个测试类、102 个用例）：
+全部为纯 JVM 测试，不依赖设备或模拟器（9 个测试类、110 个用例）：
 
 | 测试类 | 覆盖点 |
 |--------|--------|
 | `RateFreshnessTest` | 16:00 发布边界、周末回退、整点视为已发布、数据日期交叉校验与 20 分钟宽限期、端点日期统一按欧洲时区 |
 | `RateSnapshotTest` | 交叉汇率推导、缺失币种、任一方向汇率为 0 时返回 `null`、数据日期解析 |
 | `RatesApiParseTest` | 正常响应、缺省 `base`、缺 `rates`、非法 JSON、单个坏值跳过、全部为坏值时按解析失败处理 |
-| `RatesApiRequestTest` | 成功响应只请求一次、HTTP 4xx 不切换域名、HTTP 5xx 换域名重试、网络错误切换下一域名成功、解析失败不重试、未检查异常不挂起 |
+| `RatesApiRequestTest` | 成功响应只请求一次、HTTP 4xx / 5xx 直接失败不重试、网络错误归类为网络问题、解析失败归为解析错误、未检查异常不挂起 |
 | `FormatUtilsTest` | 千分位、零小数币种（JPY / KRW）、非有限值降级为「—」 |
 | `AmountInputTest` | 字符过滤、仅保留一个小数点、前导小数点不补 0、前导零规范化、长度上限、全角数字、逗号作小数点 / 千分位 |
 | `RateHistoryTest` | 序列解析与排序、缺币种与非法日期跳过、极值并列取舍、变动率边界、30 天 / 1 年 / 5 年区间起始日（含闰年） |
-| `MainViewModelTest` | 初始化加载、同币种短路、切币种 / 区间联动、切区间不清空旧图、刷新失败保留旧序列、失败后 15 分钟冷却、无缓存时错误态自愈、后台静默刷新、汇率表基准独立、输入规范化、状态恢复、跟随开关回写、金额保存与恢复 |
+| `MainViewModelTest` | 初始化加载、同币种短路、切币种 / 区间联动、切区间不清空旧图、刷新失败保留旧序列、失败后 15 分钟冷却、无缓存时错误态自愈、后台静默刷新、汇率表基准独立、输入规范化、状态恢复、跟随开关回写、设置修改立即应用、金额保存与恢复 |
+| `ThemeColorTest` | 浅色 / 深色配色方案判定（走势涨跌配色跟随应用主题） |
 
 `main` 分支的每次推送与 PR 都会触发 [GitHub Actions](.github/workflows/android.yml)：安装 Android 37.2 SDK → 跑单元测试 → 全量 Android Lint → 构建 debug 与 release（含 R8）→ 上传 APK 与 `mapping.txt`。测试、Lint 或混淆失败则构建失败。
 
