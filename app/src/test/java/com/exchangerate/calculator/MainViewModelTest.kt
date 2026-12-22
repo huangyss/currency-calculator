@@ -110,9 +110,6 @@ class MainViewModelTest {
             if (base != quote) _settings.update { it.copy(defaultBase = base, defaultQuote = quote) }
         }
 
-        override fun setDefaultRange(range: TrendRange) =
-            _settings.update { it.copy(defaultRange = range) }
-
         override fun setDefaultTableBase(code: String) =
             _settings.update { it.copy(defaultTableBase = code) }
     }
@@ -125,12 +122,11 @@ class MainViewModelTest {
     ) = MainViewModel(rates, history, savedState, settings)
 
     @Test
-    fun `没有保存状态时使用设置里的默认值`() {
+    fun `没有保存状态时使用设置默认值且走势区间默认 30 天`() {
         val settings = FakeSettings(
             AppSettings(
                 defaultBase = "EUR",
                 defaultQuote = "JPY",
-                defaultRange = TrendRange.YEAR,
                 defaultTableBase = "EUR"
             )
         )
@@ -138,7 +134,7 @@ class MainViewModelTest {
 
         assertEquals("EUR", vm.converter.value.fromCode)
         assertEquals("JPY", vm.converter.value.toCode)
-        assertEquals(TrendRange.YEAR, vm.trend.value.range)
+        assertEquals(TrendRange.MONTH, vm.trend.value.range)
         assertEquals("EUR", vm.tableBase.value)
     }
 
@@ -531,16 +527,6 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `设置里改默认走势区间立即生效`() {
-        val settings = FakeSettings()
-        val vm = viewModel(settings = settings)
-
-        settings.setDefaultRange(TrendRange.YEAR)
-
-        assertEquals(TrendRange.YEAR, vm.trend.value.range)
-    }
-
-    @Test
     fun `设置里改汇率表基准立即生效`() {
         val settings = FakeSettings()
         val vm = viewModel(settings = settings)
@@ -577,14 +563,12 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `跟随开启时改其他默认值仍立即生效`() {
+    fun `跟随开启时改汇率表基准仍立即生效`() {
         val settings = FakeSettings(AppSettings(followConverterPair = true))
         val vm = viewModel(settings = settings)
 
-        settings.setDefaultRange(TrendRange.YEAR)
         settings.setDefaultTableBase("EUR")
 
-        assertEquals(TrendRange.YEAR, vm.trend.value.range)
         assertEquals("EUR", vm.tableBase.value)
     }
 

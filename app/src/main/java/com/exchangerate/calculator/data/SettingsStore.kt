@@ -33,7 +33,6 @@ class SettingsStore private constructor(context: Context) : SettingsSource {
                 ?: DEFAULT_AMOUNT,
             defaultBase = pair.first,
             defaultQuote = pair.second,
-            defaultRange = prefs.getString(KEY_RANGE, null).toTrendRange(),
             defaultTableBase = prefs.getString(KEY_TABLE_BASE, null).validCode() ?: DEFAULT_BASE
         )
     }
@@ -48,7 +47,6 @@ class SettingsStore private constructor(context: Context) : SettingsSource {
             putString(KEY_LAST_AMOUNT, next.lastAmount)
             putString(KEY_BASE, next.defaultBase)
             putString(KEY_QUOTE, next.defaultQuote)
-            putString(KEY_RANGE, next.defaultRange.name)
             putString(KEY_TABLE_BASE, next.defaultTableBase)
         }
         _settings.value = next
@@ -84,8 +82,6 @@ class SettingsStore private constructor(context: Context) : SettingsSource {
         update { it.copy(defaultBase = base, defaultQuote = quote) }
     }
 
-    override fun setDefaultRange(range: TrendRange) = update { it.copy(defaultRange = range) }
-
     override fun setDefaultTableBase(code: String) = update { it.copy(defaultTableBase = code) }
 
     private fun String?.validCode(): String? =
@@ -93,9 +89,6 @@ class SettingsStore private constructor(context: Context) : SettingsSource {
 
     private fun String?.toThemeMode(): ThemeMode =
         this?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM
-
-    private fun String?.toTrendRange(): TrendRange =
-        this?.let { runCatching { TrendRange.valueOf(it) }.getOrNull() } ?: TrendRange.MONTH
 
     companion object {
         private const val PREFS_NAME = "settings"
@@ -106,7 +99,6 @@ class SettingsStore private constructor(context: Context) : SettingsSource {
         private const val KEY_LAST_AMOUNT = "last_amount"
         private const val KEY_BASE = "default_base"
         private const val KEY_QUOTE = "default_quote"
-        private const val KEY_RANGE = "default_range"
         private const val KEY_TABLE_BASE = "default_table_base"
 
         private const val DEFAULT_BASE = "USD"

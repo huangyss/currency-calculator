@@ -20,7 +20,6 @@ data class AppSettings(
     val lastAmount: String = "100",
     val defaultBase: String = "USD",
     val defaultQuote: String = "CNY",
-    val defaultRange: TrendRange = TrendRange.MONTH,
     val defaultTableBase: String = "USD"
 )
 
@@ -45,8 +44,6 @@ interface SettingsSource {
 
     /** 默认换算币种对；两枚相同时忽略，避免出现「自己兑自己」 */
     fun setDefaultPair(base: String, quote: String)
-
-    fun setDefaultRange(range: TrendRange)
 
     fun setDefaultTableBase(code: String)
 }

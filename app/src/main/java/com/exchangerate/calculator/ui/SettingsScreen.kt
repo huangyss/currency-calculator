@@ -75,7 +75,6 @@ import com.exchangerate.calculator.data.CurrencyCatalog
 import com.exchangerate.calculator.data.LicenseCatalog
 import com.exchangerate.calculator.data.LicenseEntry
 import com.exchangerate.calculator.data.ThemeMode
-import com.exchangerate.calculator.data.TrendRange
 import com.exchangerate.calculator.ui.components.CurrencyDropdown
 import kotlinx.coroutines.launch
 
@@ -86,14 +85,12 @@ fun SettingsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onRememberAmountChange: (Boolean) -> Unit,
-    onRangeChange: (TrendRange) -> Unit,
     onOpenPair: () -> Unit,
     onOpenTableBase: () -> Unit,
     onOpenAbout: () -> Unit,
     onBack: () -> Unit
 ) {
     var showThemeDialog by remember { mutableStateOf(false) }
-    var showRangeDialog by remember { mutableStateOf(false) }
 
     PageScaffold(title = stringResource(R.string.settings_title), onBack = onBack) {
         SectionHeader(stringResource(R.string.settings_section_appearance))
@@ -133,14 +130,6 @@ fun SettingsScreen(
                 value = "${settings.defaultBase} → ${settings.defaultQuote}",
                 showChevron = true,
                 onClick = onOpenPair
-            )
-            RowDivider()
-
-            SettingRow(
-                title = stringResource(R.string.settings_default_range),
-                value = rangeLabel(settings.defaultRange),
-                showChevron = true,
-                onClick = { showRangeDialog = true }
             )
             RowDivider()
 
@@ -187,19 +176,6 @@ fun SettingsScreen(
             onSelect = {
                 onThemeModeChange(it)
                 showThemeDialog = false
-            }
-        )
-    }
-
-    if (showRangeDialog) {
-        OptionDialog(
-            title = stringResource(R.string.settings_default_range),
-            options = TrendRange.entries.map { it to rangeLabel(it) },
-            selected = settings.defaultRange,
-            onDismiss = { showRangeDialog = false },
-            onSelect = {
-                onRangeChange(it)
-                showRangeDialog = false
             }
         )
     }
@@ -760,12 +736,3 @@ private fun themeLabel(mode: ThemeMode): String = stringResource(
     }
 )
 
-@Composable
-private fun rangeLabel(range: TrendRange): String = stringResource(
-    when (range) {
-        TrendRange.MONTH -> R.string.range_month
-        TrendRange.QUARTER -> R.string.range_quarter
-        TrendRange.YEAR -> R.string.range_year
-        TrendRange.FIVE_YEARS -> R.string.range_5y
-    }
-)

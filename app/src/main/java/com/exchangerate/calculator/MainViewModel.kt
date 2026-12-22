@@ -83,7 +83,6 @@ data class TrendState(
 private data class ObservedSettings(
     val defaultBase: String,
     val defaultQuote: String,
-    val defaultRange: TrendRange,
     val defaultTableBase: String,
     val followConverterPair: Boolean,
     val rememberAmount: Boolean
@@ -91,7 +90,6 @@ private data class ObservedSettings(
     constructor(s: AppSettings) : this(
         s.defaultBase,
         s.defaultQuote,
-        s.defaultRange,
         s.defaultTableBase,
         s.followConverterPair,
         s.rememberAmount
@@ -153,7 +151,7 @@ class MainViewModel(
 
     // 走势状态需在 init 之前初始化：init 会立即按换算页币种对拉取一次走势
     private val _trend = MutableStateFlow(
-        TrendState(range = savedState.get<String>(KEY_RANGE).toTrendRange() ?: defaults.defaultRange)
+        TrendState(range = savedState.get<String>(KEY_RANGE).toTrendRange() ?: TrendRange.MONTH)
     )
     val trend: StateFlow<TrendState> = _trend.asStateFlow()
 
@@ -173,7 +171,7 @@ class MainViewModel(
 
     /**
      * 设置流每次变化时同步到当前会话：
-     * - 默认币种对 / 默认走势区间 / 汇率表基准 变化立即应用；
+     * - 默认币种对 / 汇率表基准 变化立即应用；
      * - 「跟随换算页」开启时反过来以换算页为准，把当前币种对写回默认值；
      * - 重新开启「保存输入金额」时把当前输入金额立即补记一次，避免从设置页退出时丢失。
      */
@@ -194,9 +192,6 @@ class MainViewModel(
             applyDefaultPair(current.defaultBase, current.defaultQuote)
         }
 
-        if (previous.defaultRange != current.defaultRange) {
-            applyDefaultRange(current.defaultRange)
-        }
         if (previous.defaultTableBase != current.defaultTableBase) {
             applyDefaultTableBase(current.defaultTableBase)
         }
@@ -342,8 +337,6 @@ class MainViewModel(
         savedState[KEY_TO] = quote
         syncTrendWithConverter()
     }
-
-    fun applyDefaultRange(range: TrendRange) = onTrendRangeChange(range)
 
     fun applyDefaultTableBase(code: String) = onTableBaseChange(code)
 
