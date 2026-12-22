@@ -112,6 +112,9 @@ class MainViewModelTest {
 
         override fun setDefaultTableBase(code: String) =
             _settings.update { it.copy(defaultTableBase = code) }
+
+        override fun setLastRange(range: TrendRange) =
+            _settings.update { it.copy(lastRange = range) }
     }
 
     private fun viewModel(
@@ -148,13 +151,32 @@ class MainViewModelTest {
                 MainViewModel.KEY_TABLE_BASE to "GBP"
             )
         )
-        val settings = FakeSettings(AppSettings(defaultBase = "EUR", defaultQuote = "JPY"))
+        val settings = FakeSettings(
+            AppSettings(defaultBase = "EUR", defaultQuote = "JPY", lastRange = TrendRange.YEAR)
+        )
         val vm = viewModel(savedState = saved, settings = settings)
 
         assertEquals("GBP", vm.converter.value.fromCode)
         assertEquals("HKD", vm.converter.value.toCode)
         assertEquals(TrendRange.QUARTER, vm.trend.value.range)
         assertEquals("GBP", vm.tableBase.value)
+    }
+
+    @Test
+    fun `冷启动恢复上次选择的走势区间`() {
+        val vm = viewModel(settings = FakeSettings(AppSettings(lastRange = TrendRange.YEAR)))
+
+        assertEquals(TrendRange.YEAR, vm.trend.value.range)
+    }
+
+    @Test
+    fun `换算页切换走势区间会保存下来`() {
+        val settings = FakeSettings()
+        val vm = viewModel(settings = settings)
+
+        vm.onTrendRangeChange(TrendRange.FIVE_YEARS)
+
+        assertEquals(TrendRange.FIVE_YEARS, settings.settings.value.lastRange)
     }
 
     @Test

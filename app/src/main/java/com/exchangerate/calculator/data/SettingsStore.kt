@@ -33,7 +33,8 @@ class SettingsStore private constructor(context: Context) : SettingsSource {
                 ?: DEFAULT_AMOUNT,
             defaultBase = pair.first,
             defaultQuote = pair.second,
-            defaultTableBase = prefs.getString(KEY_TABLE_BASE, null).validCode() ?: DEFAULT_BASE
+            defaultTableBase = prefs.getString(KEY_TABLE_BASE, null).validCode() ?: DEFAULT_BASE,
+            lastRange = prefs.getString(KEY_RANGE, null).toTrendRange()
         )
     }
 
@@ -48,6 +49,7 @@ class SettingsStore private constructor(context: Context) : SettingsSource {
             putString(KEY_BASE, next.defaultBase)
             putString(KEY_QUOTE, next.defaultQuote)
             putString(KEY_TABLE_BASE, next.defaultTableBase)
+            putString(KEY_RANGE, next.lastRange.name)
         }
         _settings.value = next
     }
@@ -84,11 +86,19 @@ class SettingsStore private constructor(context: Context) : SettingsSource {
 
     override fun setDefaultTableBase(code: String) = update { it.copy(defaultTableBase = code) }
 
+    override fun setLastRange(range: TrendRange) {
+        if (_settings.value.lastRange == range) return
+        update { it.copy(lastRange = range) }
+    }
+
     private fun String?.validCode(): String? =
         this?.takeIf { code -> CurrencyCatalog.all.any { it.code == code } }
 
     private fun String?.toThemeMode(): ThemeMode =
         this?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM
+
+    private fun String?.toTrendRange(): TrendRange =
+        this?.let { runCatching { TrendRange.valueOf(it) }.getOrNull() } ?: TrendRange.MONTH
 
     companion object {
         private const val PREFS_NAME = "settings"
@@ -100,6 +110,9 @@ class SettingsStore private constructor(context: Context) : SettingsSource {
         private const val KEY_BASE = "default_base"
         private const val KEY_QUOTE = "default_quote"
         private const val KEY_TABLE_BASE = "default_table_base"
+
+        /** 沿用旧版默认区间的存储键，升级后作为「上次选择区间」继续读取 */
+        private const val KEY_RANGE = "default_range"
 
         private const val DEFAULT_BASE = "USD"
         private const val DEFAULT_QUOTE = "CNY"

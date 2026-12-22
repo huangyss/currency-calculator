@@ -1346,6 +1346,7 @@ $("rangeChips").querySelectorAll(".chip").forEach(btn => {
     state.trend.range = parseInt(btn.dataset.range, 10);
     $("rangeChips").querySelectorAll(".chip").forEach(b =>
       b.classList.toggle("selected", b === btn));
+    try { localStorage.setItem(RANGE_KEY, String(state.trend.range)); } catch (_) { /* 忽略 */ }
     loadTrend();
   });
 });
@@ -1376,8 +1377,17 @@ const settings = {
   tableBase: "USD"
 };
 
-/* 预览里用 localStorage 模拟「保存输入金额」：刷新页面后恢复上次金额 */
+/* 预览里用 localStorage 模拟「保存输入金额」与「上次走势区间」：刷新后恢复 */
 const AMOUNT_KEY = "cc-preview-amount";
+const RANGE_KEY = "cc-preview-range";
+try {
+  const savedRange = Number(localStorage.getItem(RANGE_KEY));
+  if ([30, 90, 365, 1825].includes(savedRange)) {
+    state.trend.range = savedRange;
+    document.querySelectorAll("#rangeChips .chip").forEach(b =>
+      b.classList.toggle("selected", Number(b.dataset.range) === savedRange));
+  }
+} catch (_) { /* file:// 下可能禁用存储，忽略 */ }
 try {
   const savedAmount = settings.rememberAmount ? localStorage.getItem(AMOUNT_KEY) : null;
   if (savedAmount) {

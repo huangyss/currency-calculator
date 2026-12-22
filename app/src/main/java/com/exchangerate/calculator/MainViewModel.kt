@@ -151,7 +151,9 @@ class MainViewModel(
 
     // 走势状态需在 init 之前初始化：init 会立即按换算页币种对拉取一次走势
     private val _trend = MutableStateFlow(
-        TrendState(range = savedState.get<String>(KEY_RANGE).toTrendRange() ?: TrendRange.MONTH)
+        TrendState(
+            range = savedState.get<String>(KEY_RANGE).toTrendRange() ?: defaults.lastRange
+        )
     )
     val trend: StateFlow<TrendState> = _trend.asStateFlow()
 
@@ -376,6 +378,7 @@ class MainViewModel(
         if (range == _trend.value.range) return
         _trend.update { it.copy(range = range) }
         savedState[KEY_RANGE] = range.name
+        settings.setLastRange(range)
         val converter = _converter.value
         if (converter.fromCode == converter.toCode) return
         // 旧图先留在原位，新数据到了再整体替换：先清空会让卡片高度塌陷，看起来像闪一下

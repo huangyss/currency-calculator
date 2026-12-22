@@ -20,7 +20,9 @@ data class AppSettings(
     val lastAmount: String = "100",
     val defaultBase: String = "USD",
     val defaultQuote: String = "CNY",
-    val defaultTableBase: String = "USD"
+    val defaultTableBase: String = "USD",
+    /** 换算页走势卡上次选择的区间，冷启动恢复；不在设置页展示 */
+    val lastRange: TrendRange = TrendRange.MONTH
 )
 
 /**
@@ -46,4 +48,7 @@ interface SettingsSource {
     fun setDefaultPair(base: String, quote: String)
 
     fun setDefaultTableBase(code: String)
+
+    /** 记录走势卡上次选择的区间；与 [AppSettings.lastRange] 相同则忽略 */
+    fun setLastRange(range: TrendRange)
 }
