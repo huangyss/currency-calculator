@@ -107,7 +107,7 @@ Release 构建开启 R8 混淆与资源压缩，APK 约 2.8 MB，同时产出 `m
 | AndroidX | core-ktx 1.19.1 / activity-compose 1.13.0 / lifecycle 2.11.1（对齐 compileSdk 37） |
 | 网络 | OkHttp 4.12 |
 | 混淆 | R8（release 开混淆与资源压缩，保留 mapping） |
-| 构建 | Gradle 9.6 / AGP 9.5.2 / JDK 17 |
+| 构建 | Gradle 9.9.4 / AGP 9.5.3 / JDK 17 |
 | 兼容 | minSdk 28（Android 9）、targetSdk 37（Android 17）、compileSdk 37.2 |
 
 ## 项目结构
@@ -148,7 +148,7 @@ app/src/test/java/...            # 单元测试（9 个测试类，111 个用例
 
 ## 构建
 
-需要 **JDK 17** 与 **2026 年及以后的 Android Studio**（支持 AGP 9.5.2 / Gradle 9.6 / compileSdk 37.2）。旧版本如 Ladybug、Meerkat 会在 Sync 阶段失败：AGP 9 已内置 Kotlin，且 `compileSdk` 提高了 minor 版本。
+需要 **JDK 17** 与 **2026 年及以后的 Android Studio**（支持 AGP 9.5.3 / Gradle 9.9.4 / compileSdk 37.2）。旧版本如 Ladybug、Meerkat 会在 Sync 阶段失败：AGP 9 已内置 Kotlin，且 `compileSdk` 提高了 minor 版本。
 
 用 Android Studio 打开仓库根目录（**根目录即项目根**），等待 Gradle Sync 完成，然后连接设备或启动模拟器运行。
 
